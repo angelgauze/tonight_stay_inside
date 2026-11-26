@@ -56,8 +56,15 @@ python3 python/tools/validate_fsm.py
 Run the Python tests:
 
 ```
-cd python && python3 -m pytest
+cd python
+python3 -m venv .venv
+.venv/bin/pip install pytest
+.venv/bin/python -m pytest
 ```
+
+`python/pyproject.toml` holds tool configuration only (pytest paths, ruff,
+mypy); it is not a distributable package. pytest is the only third-party
+dependency anywhere, and it is a dev dependency — no game code imports it.
 
 Check that all three languages agree:
 
