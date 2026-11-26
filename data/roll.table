@@ -1,0 +1,25 @@
+# Tonight, Stay Inside — dice layer
+#
+# The DFA reaches DECIDING and then waits for one of ROLL_1..ROLL_6. These rows
+# say where each roll sends it. They are kept separate from neighbor.fsm purely
+# so the boundary between "AI policy" and "dice" stays visible; the loader
+# merges both files into a single delta and rejects duplicate keys.
+#
+# The engine draws a d6 only when the current state is DECIDING, so this is the
+# only place a die is rolled. See docs/spec/turn-order.md.
+#
+# STATUS: DRAFT. Not balanced.
+
+# 1-2  check the door
+T DECIDING ROLL_1 PROBING_DOOR
+T DECIDING ROLL_2 PROBING_DOOR
+
+# 3-4  check the window
+T DECIDING ROLL_3 PROBING_WINDOW
+T DECIDING ROLL_4 PROBING_WINDOW
+
+# 5    circle the block and stay out there
+T DECIDING ROLL_5 PROWLING
+
+# 6    give up for now
+T DECIDING ROLL_6 RETREAT

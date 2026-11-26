@@ -1,0 +1,17 @@
+[project]
+name = "tonight-stay-inside"
+version = "0.1.0"
+description = "Console survival game driven by finite state machines"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true

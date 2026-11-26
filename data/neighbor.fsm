@@ -1,0 +1,102 @@
+# Tonight, Stay Inside — Neighbor controller DFA
+#
+# Read docs/spec/fsm.md before editing this file.
+#
+# Format:
+#   S <state> [start|terminal]     declare a state
+#   E <event>                      declare an event (extends the alphabet)
+#   T <state> <event|*> <next>     transition; "*" is the state's default
+#
+# Defaults are expanded at load time, so the resulting delta is total over
+# every (state, event) pair. Explicit rows override the default.
+#
+# STATUS: DRAFT. These transitions exist so the engine has a total, reachable
+# machine to run against. They are not balanced or playtested. Tune them
+# deliberately and record the reasoning in docs/spec/fsm.md.
+
+# --- states ----------------------------------------------------------------
+
+S ASLEEP start
+S STIRRING
+S PROWLING
+S DECIDING
+S PROBING_DOOR
+S PROBING_WINDOW
+S BREAKING_IN
+S RETREAT
+S GONE terminal
+S INSIDE terminal
+
+# --- alphabet --------------------------------------------------------------
+#
+# Player actions. One is emitted per accepted command.
+E PLAYER_NOISE
+E PLAYER_HIDE
+E PLAYER_BARRICADE
+E PLAYER_LOCK
+#
+# End of turn. The engine chooses which of these to emit by inspecting the
+# world; see "Guards are encoded in the alphabet" in docs/spec/fsm.md.
+E TURN_END
+E SURFACE_OPEN
+E SURFACE_SECURED
+E SURFACE_BARRICADED
+#
+# Dice. Emitted by the engine after drawing, never by the player.
+E ROLL_1
+E ROLL_2
+E ROLL_3
+E ROLL_4
+E ROLL_5
+E ROLL_6
+
+# --- transitions -----------------------------------------------------------
+#
+# Asleep. Nothing happens until the player makes noise or ends a turn.
+T ASLEEP * ASLEEP
+T ASLEEP TURN_END STIRRING
+T ASLEEP PLAYER_NOISE STIRRING
+
+# Stirring. A one-turn warning before it starts circling.
+T STIRRING * STIRRING
+T STIRRING TURN_END PROWLING
+T STIRRING PLAYER_NOISE PROWLING
+
+# Prowling. Ending a turn hands control to the dice.
+T PROWLING * PROWLING
+T PROWLING TURN_END DECIDING
+T PROWLING PLAYER_NOISE PROBING_DOOR
+
+# Deciding. Waits for a ROLL_* symbol; transitions live in roll.table.
+T DECIDING * DECIDING
+
+# Probing. The outcome depends only on the surface's condition, so the same
+# rows serve both the door and the window.
+T PROBING_DOOR * PROBING_DOOR
+T PROBING_DOOR SURFACE_OPEN BREAKING_IN
+T PROBING_DOOR SURFACE_SECURED PROWLING
+T PROBING_DOOR SURFACE_BARRICADED RETREAT
+T PROBING_DOOR PLAYER_BARRICADE RETREAT
+
+T PROBING_WINDOW * PROBING_WINDOW
+T PROBING_WINDOW SURFACE_OPEN BREAKING_IN
+T PROBING_WINDOW SURFACE_SECURED PROWLING
+T PROBING_WINDOW SURFACE_BARRICADED RETREAT
+T PROBING_WINDOW PLAYER_BARRICADE RETREAT
+
+# Breaking in. A barricade placed now is the last chance to stop it.
+T BREAKING_IN * BREAKING_IN
+T BREAKING_IN SURFACE_OPEN INSIDE
+T BREAKING_IN SURFACE_SECURED INSIDE
+T BREAKING_IN SURFACE_BARRICADED RETREAT
+T BREAKING_IN PLAYER_BARRICADE RETREAT
+
+# Retreat. Noise brings it back; otherwise it leaves for the night.
+T RETREAT * RETREAT
+T RETREAT TURN_END GONE
+T RETREAT PLAYER_NOISE PROWLING
+
+# --- terminal states (absorbing) -------------------------------------------
+
+T GONE * GONE
+T INSIDE * INSIDE
