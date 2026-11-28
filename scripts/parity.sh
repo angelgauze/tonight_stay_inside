@@ -15,7 +15,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 ref="tests/parity/rng.seq"
-cases=(menu_play menu_exit menu_move menu_invalid)
+cases=(menu_play menu_exit menu_word menu_empty menu_invalid)
 
 if [[ "${1:-}" == "--write" ]]; then
     python3 python/tools/rng_parity.py >"$ref"

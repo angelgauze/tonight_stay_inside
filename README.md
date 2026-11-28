@@ -18,9 +18,9 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Neighbor DFA (`data/`) | draft table, validated as total + reachable |
 | SplitMix64 PRNG, all three languages | done, parity verified |
 | Cross-language parity harness | done, extended to menu + sound traces |
-| Main menu, all three languages | done, raw arrow keys with `>>` marker |
+| Main menu | Python prompt-driven; Java/C++ still arrow-based (port pending) |
 | Reusable prompt | done, label from `data/prompts.txt` |
-| Menu sounds, all three languages | done, menu events only |
+| Menu sounds | Python done; Java/C++ pending port |
 | Python reference game | menu only; turn loop not started |
 | Java port | PRNG + menu |
 | C++ port | PRNG + menu |
@@ -32,7 +32,7 @@ want to understand how a DFA turns into enemy behaviour, start at
 ```
 docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  menu.md  sound.md
 data/             neighbor.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt
-python/           src/tsi/{rng,fsm,menu,prompt,sound,main}.py   tools/   tests/
+python/           src/tsi/{rng,fsm,menu,prompt,screen,sound,main}.py   tools/   tests/
 java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/*.jar
 cpp/              src/{rng,menu,prompt,sound}.*  src/main.cpp  vendor/miniaudio.h  CMakeLists.txt
 scripts/          parity.sh
@@ -53,7 +53,7 @@ There are no third-party dependencies in game logic: that is deliberate; see
 Java uses the JDK's `javax.sound.sampled`, and C++ uses the vendored
 `cpp/vendor/miniaudio.h` — and Java terminal input, which uses JLine. Both are
 adapters: audio is a side channel disabled in scripted and parity runs
-(`docs/spec/sound.md`), and raw mode is bypassed by `--script`.
+(`docs/spec/sound.md`), and terminal adapters are bypassed by `--script`.
 
 ## Running
 
@@ -125,7 +125,7 @@ Each of those is documented where it is enforced.
 | `docs/spec/fsm.md` | The Neighbor automaton, formally, and the rules that keep it a DFA |
 | `docs/spec/commands.md` | The command lexer and grammar automaton |
 | `docs/spec/turn-order.md` | Turn pipeline, RNG draw schedule, rendering, `debug fsm` |
-| `docs/spec/menu.md` | The main menu state, prompt component, raw input, and scripted input |
+| `docs/spec/menu.md` | The main menu state, prompt component, line input, and scripted input |
 | `docs/spec/sound.md` | Menu sound events, data format, and backend rules |
 
 ## Limitations
@@ -134,6 +134,6 @@ Each of those is documented where it is enforced.
   playtested.
 - Desktop only. Keyboard only. UTF-8 output; the menu banner uses block characters and needs a UTF-8 terminal. Scripted runs are silent.
 - The banner is 146 columns wide and will wrap in narrow terminals.
-- Enter on an empty line only re-shows the prompt; select a row by its number. See `docs/spec/menu.md`.
+- Enter on an empty line only re-shows the prompt; type a row's number or label. See `docs/spec/menu.md`.
 - Windows line endings are normalised by the harness rather than fought at the
   source.

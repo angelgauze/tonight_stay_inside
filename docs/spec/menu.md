@@ -1,7 +1,7 @@
 # The main menu
 
 The main menu is the first state of the game. It is deliberately dull: a
-keyboard-selected, UTF-8 banner plus a two-row list with `Play` and `Exit`.
+prompt-selected, UTF-8 banner plus a two-row list with `Play` and `Exit`.
 It exists to establish the input/output pattern the rest of the game will use
 before the turn loop is written.
 
@@ -11,7 +11,7 @@ before the turn loop is written.
 M = (S, Σ, δ, s0, F)
 
 S  = { MENU_MAIN, PLAYING, EXIT }
-Σ  = { UP, DOWN, EMPTY, KEY_<n>, INVALID, EOF }
+Σ  = { EMPTY, KEY_<n>, LABEL_<s>, INVALID, EOF }
 s0 = MENU_MAIN
 F  = { PLAYING, EXIT }
 ```
@@ -27,27 +27,24 @@ banner. No implementation hard-codes any of them.
 
 ## Input alphabet
 
-Interactive runs read **single keypresses** in raw mode. Arrow key escape
-sequences are decoded into `up` / `down` before they can be echoed as `^[[A`
-text, and the terminal is always restored after each read. Scripted runs read
-one token per line instead, so goldens stay readable.
+Interactive runs read **one line per event** from the terminal. The terminal
+echoes the typed line, so the program must not echo it again. Scripted runs
+read one token per line instead, and the program echoes the token into the
+transcript so goldens stay readable.
 
-| Keypress / script token | Event |
+| Input line | Event |
 |---|---|
 | `1`, `2`, ... | `KEY_<n>` — select that row if the key exists |
-| Up arrow, `up`, `ESC [ A` | `UP` — move the marker up, wrapping |
-| Down arrow, `down`, `ESC [ B` | `DOWN` — move the marker down, wrapping |
-| Enter on an empty line, `enter` | `EMPTY` — show the prompt again, silently |
-| any other key | `INVALID` — play `menu_error`, print an error, re-render |
+| a row label, e.g. `play`, `exit` | `LABEL_<s>` — select that row, case-insensitive |
+| empty line, `enter` | `EMPTY` — show the prompt again, silently |
+| any other line | `INVALID` — play `menu_error`, print an error, re-render |
 | Ctrl-C, Ctrl-D, end of file | `EOF` — behave like selecting `Exit` |
 
-Enter does not select the highlighted row. The `>>` marker shows which row an
-arrow move last reached; selection is still by number. This keeps `EMPTY`
-side-effect-free and makes the same token stream work in scripts and in a TTY.
+A line is trimmed before matching. Keys and labels are both accepted, so `1`
+and `play` select the same row. There is no cursor and no arrow-key
+navigation; the prompt is the only input surface.
 
-Raw input dependencies: Python uses `termios` (POSIX) or `msvcrt` (Windows),
-C++ uses `termios` or `_getch`, and Java uses vendored JLine 3 jars in
-`java/vendor/`. Scripted runs never load a terminal backend.
+Line input needs no terminal backend, and scripted runs never initialise one.
 
 ## The reusable prompt
 
@@ -56,9 +53,11 @@ callback that emits text fragments and a `read` callback that returns one
 event token. Its contract is:
 
 1. Write `<label> > ` with **no trailing newline**, then flush.
-2. Read one event.
-3. Echo the token on that same line and write a newline. `UP`, `DOWN`,
-   `EMPTY`, and `EOF` have no visible characters, so they echo nothing.
+2. Read one line.
+3. In stream mode (scripts and piped stdin), echo the token on that same line
+   and write a newline. In an interactive TTY the terminal has already echoed
+   the line, so write nothing; on `EOF`, write a newline so the closing line
+   starts cleanly. `EMPTY` has no visible characters.
 
 Labels come from `data/prompts.txt`, one per line:
 
@@ -76,21 +75,39 @@ the label verbatim. Later menus pass their own labels (for example
 Every menu render emits the lines of `data/menu_title.txt` first, verbatim,
 through the implementation's `emit`. The file is UTF-8 with LF endings;
 loaders replace U+00A0 with an ordinary space and trim trailing whitespace, but
-keep leading spaces and the block characters. It is intentionally reprinted on
-**every** render, including after a move or an invalid key.
+keep leading spaces and the block characters. In stream mode (scripts and
+`--dump-sounds`) it is intentionally reprinted on **every** render, including
+after an invalid choice.
 
 After the title, each render emits one line per row:
 
 ```
->> 1 Play
-   2 Exit
+1 Play
+2 Exit
 ```
 
-The selected row is prefixed with `>> `; every other row is prefixed with three
-spaces. The prompt is **not** part of `render()` — it is written by `Prompt`
-with no newline, so typed input lands after `> `. All output still goes through
-the same UTF-8 writer and is flushed immediately, so the menu appears before
-any input is read.
+There is no cursor or selection marker. The prompt is **not** part of
+`render()` — it is written by `Prompt` with no newline, so typed input lands
+after `> `. All output still goes through the same UTF-8 writer and is flushed
+immediately, so the menu appears before any input is read.
+
+### Screen presentation
+
+Interactive TTY runs paint a single frame instead of appending a new one. The
+implementation passes `Menu` a `clear` callback; before each frame it writes
+`ESC [ H` (home) followed by `ESC [ J` (erase to the end of the screen), so the
+previous banner and rows are replaced and only one menu is visible. Scrollback
+above the frame is left intact. The callback is installed only when both stdin
+and stdout are TTYs and the run is neither `--script` nor `--dump-sounds`.
+
+Clearing is presentation-only: the logical render is unchanged, scripted output
+never contains escape bytes, and the golden transcripts and parity traces are
+unaffected. On Windows the callback is enabled only when VT processing can be
+turned on; otherwise the menu falls back to the stream behaviour.
+
+In screen mode the invalid-choice line is painted as the last line of the fresh
+frame rather than printed before it, and an empty Enter repaints the frame so
+stray prompt lines do not accumulate. Stream mode keeps the rules below.
 
 After a selection, exactly one more line is emitted:
 
@@ -99,8 +116,9 @@ After a selection, exactly one more line is emitted:
 | `play` | `== starting game ==` |
 | `exit` | `== goodbye ==` |
 
-An invalid key emits `error: invalid menu key` before the fresh render. An
-empty Enter emits no error.
+In stream mode an invalid choice emits `error: invalid menu choice` before the
+fresh render; in screen mode it is the last line of that render. An empty Enter
+emits no error in either mode.
 
 ## Scripted runs
 
@@ -108,7 +126,7 @@ empty Enter emits no error.
 per line, e.g.:
 
 ```
-down
+play
 ```
 
 Scripted runs never initialise an audio or terminal backend. `--dump-sounds`

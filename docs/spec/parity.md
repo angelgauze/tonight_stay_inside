@@ -29,8 +29,8 @@ time during the demo.
 | 7 | **No locale-sensitive formatting.** Format integers and hex by hand. | `String.format("%d", ...)` under a comma-decimal locale, and similar traps. |
 | 8 | **No wall-clock time in output or logic.** Turn counter, not timestamps. | Two runs one second apart must match. |
 | 9 | **Sound is a side channel.** Sound never prints, consumes randomness, or changes state; only the audio adapter may sleep, and only for the tone's duration. `--dump-sounds` prints a diffable trace. | The harness cannot hear speakers, so it diffs the decision instead. See `sound.md`. |
-| 10 | **Prompts and menus are data-driven.** Labels come from `data/prompts.txt` and rows from `data/menu.txt`; `Prompt` writes `<label> > ` with no newline, echoes the event, then writes a newline. | Every future menu reuses one component, so the echo is byte-identical in all three languages. |
-| 11 | **Raw terminal mode is an interactive adapter only.** It decodes arrows to `up`/`down`, never emits escape bytes into game output, and is bypassed entirely for `--script`. | The harness feeds tokens, not keypresses; terminal state must not affect the diff. |
+| 10 | **Prompts and menus are data-driven.** Labels come from `data/prompts.txt` and rows from `data/menu.txt`; `Prompt` writes `<label> > ` with no newline, reads one line, and echoes it only in stream mode. | Every future menu reuses one component, so the echo is byte-identical in all three languages. |
+| 11 | **Interactive input and screen clearing are adapters only.** Input is line-based and repaints a single frame; no escape bytes reach scripted output, and both are bypassed entirely for `--script`. | The harness feeds tokens, not keypresses; terminal state must not affect the diff. |
 
 Colour is allowed, but only as hand-written ANSI escape codes gated by
 `--no-color` (and the `NO_COLOR` environment variable). Golden tests always run

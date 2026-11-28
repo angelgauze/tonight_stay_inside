@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tsi.menu import Menu, Reader  # noqa: E402
-from tsi.prompt import make_key_reader  # noqa: E402
+from tsi.screen import make_clear  # noqa: E402
 from tsi.sound import Sound  # noqa: E402
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
@@ -49,24 +49,27 @@ def sound_enabled(args: argparse.Namespace) -> bool:
 
 
 def make_reader(script: str | None) -> Reader:
-    if script is None:
-        def read_stdin() -> str | None:
-            line = sys.stdin.readline()
-            if line == "":
+    if script is not None:
+        lines = Path(script).read_text(encoding="ascii").splitlines()
+        pending = list(lines)
+
+        def read_script() -> str | None:
+            if not pending:
                 return None
-            return line.rstrip("\n").rstrip("\r")
+            return pending.pop(0)
 
-        return read_stdin
+        return read_script
 
-    lines = Path(script).read_text(encoding="ascii").splitlines()
-    pending = list(lines)
-
-    def read_script() -> str | None:
-        if not pending:
+    def read_stdin() -> str | None:
+        try:
+            line = sys.stdin.readline()
+        except KeyboardInterrupt:
             return None
-        return pending.pop(0)
+        if line == "":
+            return None
+        return line.rstrip("\n").rstrip("\r")
 
-    return read_script
+    return read_stdin
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -92,9 +95,15 @@ def main(argv: list[str] | None = None) -> int:
         return None
 
     game_write = silent if args.dump_sounds else write
-    menu = Menu.load(data_dir / "menu.txt", game_write, sound)
-    read = make_reader(args.script) if args.script is not None else make_key_reader()
-    action = menu.run(read)
+    clear = None
+    if args.script is None and not args.dump_sounds:
+        clear = make_clear(game_write)
+    # An interactive terminal echoes the line; scripts and pipes do not.
+    echo = args.script is not None or not sys.stdin.isatty()
+    menu = Menu.load(
+        data_dir / "menu.txt", game_write, sound, clear=clear, echo=echo
+    )
+    action = menu.run(make_reader(args.script))
     if args.dump_sounds:
         sound.dump(emit)
     sys.stdout.buffer.flush()

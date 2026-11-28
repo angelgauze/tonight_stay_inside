@@ -6,7 +6,6 @@
 #   <id> <freq_hz> <duration_ms>
 # Integer only. Frequencies in Hz, durations in milliseconds.
 
-menu_move   880  40
 menu_play  1320  90
 menu_exit   660 120
 menu_error  220 120

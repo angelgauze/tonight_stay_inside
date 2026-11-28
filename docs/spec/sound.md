@@ -30,7 +30,6 @@ gameplay.
 
 ```
 # <id> <freq_hz> <duration_ms>
-menu_move   880  40
 menu_play  1320  90
 menu_exit   660 120
 menu_error  220 120
@@ -43,10 +42,9 @@ raise at load time or at call time, not be silently dropped.
 
 | Event | Fired when |
 |---|---|
-| `menu_move` | selection changes via `up`/`down` |
 | `menu_play` | the Play row is selected |
 | `menu_exit` | the Exit row is selected, including EOF |
-| `menu_error` | an invalid menu key is entered |
+| `menu_error` | an invalid menu choice is entered |
 
 Sound is menu-only for now. Adding game-event sounds means adding rows to the
 data file and to `docs/spec/menu.md`-style event tables, not new branch logic.

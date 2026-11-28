@@ -6,6 +6,7 @@ all three languages load the same tables. See docs/spec/menu.md.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -25,22 +26,22 @@ class MenuItem:
 
 @dataclass(frozen=True)
 class Event:
-    kind: str  # move | empty | key | invalid
-    delta: int = 0
-    key: str = ""
+    kind: str  # empty | select | invalid
+    index: int = -1
 
 
-def classify(line: str) -> Event:
-    """Turn one input token into an alphabet symbol."""
-    if line in ("\x1b[A", "up"):
-        return Event("move", -1)
-    if line in ("\x1b[B", "down"):
-        return Event("move", 1)
-    if line in ("", "enter"):
-        # Enter with no number just shows the prompt again, silently.
+def classify(line: str, items: list[MenuItem]) -> Event:
+    """Turn one input token into an alphabet symbol.
+
+    A choice is a row key (``1``) or a row label (``play``), case-insensitive.
+    """
+    text = line.strip().lower()
+    if text in ("", "enter"):
+        # An empty line just shows the prompt again, silently.
         return Event("empty")
-    if len(line) == 1 and "0" <= line <= "9":
-        return Event("key", key=line)
+    for index, item in enumerate(items):
+        if text == item.key or text == item.label.lower():
+            return Event("select", index)
     return Event("invalid")
 
 
@@ -54,16 +55,30 @@ class Menu:
         prompt_label: str,
         write: Writer,
         sound: Sound,
+        clear: Callable[[], None] | None = None,
+        echo: bool = True,
     ) -> None:
         self.items = items
         self.title = title
         self.prompt_label = prompt_label
         self.write = write
         self.sound = sound
-        self.selected = 0
+        # Interactive runs pass a callback that erases the previous frame.
+        # Scripted runs leave it None so their output stays byte-identical.
+        self.clear = clear
+        # A real terminal echoes the typed line itself; stream runs need us to.
+        self.echo = echo
+        self.error: str | None = None
 
     @classmethod
-    def load(cls, path: Path, write: Writer, sound: Sound) -> Menu:
+    def load(
+        cls,
+        path: Path,
+        write: Writer,
+        sound: Sound,
+        clear: Callable[[], None] | None = None,
+        echo: bool = True,
+    ) -> Menu:
         items: list[MenuItem] = []
         seen: set[str] = set()
         for raw in path.read_text(encoding="ascii").splitlines():
@@ -98,49 +113,49 @@ class Menu:
         prompts = load_prompts(path.with_name("prompts.txt"))
         if "main" not in prompts:
             raise ValueError("missing prompt id: main")
-        return cls(items, title, prompts["main"], write, sound)
+        return cls(items, title, prompts["main"], write, sound, clear, echo)
 
     def run(self, read: Reader) -> str:
         """Run the menu loop; return the selected action."""
-        self.selected = 0
         self.render()
         prompt = Prompt(self.write, read)
         while True:
-            token = prompt.ask(self.prompt_label)
+            token = prompt.ask(self.prompt_label, self.echo)
             if token is None:
                 return self.choose_exit()
-            event = classify(token)
-            if event.kind == "move":
-                self.selected = (self.selected + event.delta) % len(self.items)
-                self.sound.play("menu_move")
-                self.render()
-            elif event.kind == "invalid":
+            event = classify(token, self.items)
+            if event.kind == "invalid":
                 self.reject()
             elif event.kind == "empty":
+                # Stream mode silently shows the prompt again; a screen run
+                # repaints so the stray prompt line does not accumulate.
+                if self.clear is not None:
+                    self.render()
                 continue
             else:
-                index = next(
-                    (i for i, item in enumerate(self.items) if item.key == event.key),
-                    None,
-                )
-                if index is None:
-                    self.reject()
-                else:
-                    return self.choose(index)
+                return self.choose(event.index)
 
     def emit(self, line: str) -> None:
         self.write(line + "\n")
 
     def render(self) -> None:
+        if self.clear is not None:
+            self.clear()
         for line in self.title:
             self.emit(line)
-        for index, item in enumerate(self.items):
-            prefix = ">> " if index == self.selected else "   "
-            self.emit(prefix + item.key + " " + item.label)
+        for item in self.items:
+            self.emit(item.key + " " + item.label)
+        if self.error is not None:
+            self.emit(self.error)
+            self.error = None
 
     def reject(self) -> None:
         self.sound.play("menu_error")
-        self.emit("error: invalid menu key")
+        if self.clear is None:
+            self.emit("error: invalid menu choice")
+        else:
+            # Screen runs paint the error inside the single visible frame.
+            self.error = "error: invalid menu choice"
         self.render()
 
     def choose_exit(self) -> str:
