@@ -1,25 +1,75 @@
 # Tonight, Stay Inside
 
-A console based game where you lock yourself in your apartment to survive a mysterious entity.
+A console-based game where you lock yourself in your apartment to survive a mysterious entity.
 
-The game should be implemented in Python first before completed before porting to the other languages: Java and C++. Don't code in languages other than Python, unless told so or given the ok. The game should be ported exactly the same for each language
+## Implementation rules
 
-For the gameplay, the player needs to secure themselves in their own apartment by using items to perform actions that make it more secure: each action improves an invisible "security rating". You win the game when the player reaches the minimum required security rating.
+- Implement in **Python first**. Do not port to Java or C++ until explicitly approved.
+- Once approved, Python, Java, and C++ must behave identically. Port changes exactly; do not add language-specific behavior.
+- Keep gameplay data-driven where practical, and keep changes consistent with existing project structure and specs.
 
-These actions can range from locking the door to having a loaded gun in their inventory.
+## Plot
 
-## Available Player Commands
+The player is watching TV when an emergency broadcast reports an aggressive entity ravaging a secluded neighborhood. Looking out the window, the player sees the entity nearing their apartment building. They estimate they have limited time to barricade their apartment and survive the encounter.
 
-Player types these in prompt to do interact with the environment and
+## Core gameplay
 
-- help
-- look
-- take
-- go to
-- inventory
-- use
+- The player secures their apartment by performing actions/items that improve an invisible **security rating**.
+- The player needs a security rating of at least **3** to be able to win when time runs out.
+- Actions cost time. When the timer expires, the ending sequence checks completed security tasks; if enough were completed, police arrive and eliminate the entity.
 
-## Neighbor NPC
+## Building map
 
-The neighbor is where the finite state-machine comes in
-The neighbor goes to a random part of the apartment/map
+```text
+__________________________________________________________
+|[ O ][ O ][ O ][ O ][ O ]|                         |                |     |
+|                         |                         |     Your       |     |
+|        Laundry          |                         |   Apartment    |     |
+|                         |                         |                |     |
+|___\_/____\_/__ __\   ___|_________________________|_______\  ______|     |
+                                                                          |
+___________\   _ Roof     _________________________\     ______________  |
+|  Reception  |_______|                         |   Janitor's Room   |     |
+|__]   ______ |_______|                         |                    |     |
+|__]  /       |_______|                         |                    |     |
+|__]          |_______|                         |                    |     |
+|__]__________|_______|_________________________|____________________|     |
+```
+
+Use this as the conceptual layout; adapt labels/formatting only when needed for console rendering, but preserve locations and connectivity intent.
+
+## Security tasks
+
+Completing tasks raises the apartment's security. The player needs at least 3 completed tasks by the end.
+
+1. **Block the door with the couch** - Simple, but prevents exiting the apartment afterward. Best saved for last.
+2. **Barricade the window** - Obtain metal panels from the Laundry and screw them onto the apartment window.
+3. **Break the fire escape** - Unscrew the ladder on the roof that leads to the apartment.
+4. **Build a weapon** - Combine a mop, kitchen knife, and duct tape to create a spear.
+5. **Recruit the neighbor** - Win an engagement with the bad neighbor, then spend time talking them down (5 times).
+
+## Bad Neighbor NPC
+
+The bad neighbor is an autonomous NPC and should be modeled with a finite state machine.
+
+- The neighbor moves randomly from room to room.
+- On the map, represent the neighbor as `0^0` when visible.
+- The neighbor acts/moves as time passes and when the player performs time-costing actions.
+- If the player enters a room occupied by the bad neighbor, present two options:
+  - **flee** - Choose a different room to go to.
+  - **engage** - Roll 1d20. The player needs at least **10** to win the engagement and force the neighbor out of the room.
+- Engagement roll can be modified by items (for example, mop or spear): `roll + highest item bonus = final result`.
+- Losing an engagement costs time and prevents the player from completing their intended room action.
+
+## Player commands
+
+The player interacts through typed prompt commands:
+
+- `help`
+- `look`
+- `take`
+- `go to`
+- `inventory`
+- `use`
+
+Command parsing and output should be consistent and testable. As new commands/actions are added, document their syntax and effects in specs.
