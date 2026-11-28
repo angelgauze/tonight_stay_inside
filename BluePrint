@@ -12,14 +12,14 @@ The Player needs to raise their apparments defense to atleast 3 by completing ta
 __________________________________________________________
 |[ O ][ O ][ O ][ O ][ O ]|			           |    			    |	   |
 |				                  |			           |    Your      |	   |
-|	        Laundry		      |	    	 ?       |  Apartment   |	   |
+|	        Laundry		      |	    	         |  Apartment   |	   |
 |				                  |			           |			        |	   |
 |___\_/____\_/__ __\   ___|________________|_______\  ____|	   |
                                       											   |
 ___________\   _ Roof	 _________________________\     ____	   |
 |  Reception	 |_______|			           | Janitor's Room	|	   |
 |__]	  ______ |_______|							   |                |    |
-|__]	 /	     |_______|	            	 |        0       |    |
+|__]	 /	     |_______|	            	 |                |    |
 |__]		       |_______|							   |                |    |
 |__]___________|_______|_________________|________________|	   |
 
@@ -45,8 +45,12 @@ and eliminate the dangerous entity.
 
 3. The Bad Neighbor
 
-Through out the game the player will encounter an enemy npc that acts on their own. The bad neighbor will randomly go from room to room when ever the player does an action that cost time.
+Through out the game the player will encounter an enemy npc that acts on their own. The bad neighbor will randomly go from room to room, represented by a "0^0" on the map and whenever the 
+player does an action that cost time.
+
 If the player decides to go to a room that the bad neighbor is at then the player will be given 2 options, 'flee' which will let the player choose a different room to go to or 'engage'.
 engage will have the player roll a random number from 1 to 20 in order to force the bad neighbor out of the room so that the player can do whatever they needed to do in that room, the player
 needs to roll atleast a 10 in order to win the engagement otherwise they will lose an amount of [time] to go to the room, having certain items like the mop or spear will add to the final roll
-example: "roll = 7 + highest item = 5 = 13 [win]"
+example: "roll = 7 + highest item = 5 = 13 [win]".
+
+
