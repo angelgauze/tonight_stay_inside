@@ -9,6 +9,10 @@ So the number and order of random draws per turn is part of the spec.
 
 ## The pipeline
 
+Step 0 is the main menu (`docs/spec/menu.md`). It selects `Play` or `Exit`,
+emits no randomness, and does not touch world state. Only `Play` enters the
+turn pipeline below.
+
 One turn is exactly these steps, in this order:
 
 | Step | Action | Draws |
@@ -87,7 +91,10 @@ Every implementation must accept:
 | `--seed <hex>` | Set the PRNG seed. Default: a fixed constant, not the clock. |
 | `--script <file>` | Read commands from a file instead of stdin. |
 | `--no-color` | Disable ANSI escapes. Implied when stdout is not a TTY, and by `NO_COLOR`. |
-| `--dump-fsm` | Print the expanded transition table and exit. Used by the parity harness. |
+| `--sound` | Force menu audio on, even with a script. `--no-sound` still wins. |
+| `--no-sound` | Disable menu audio. Implied by `NO_SOUND` and by scripted runs. |
+| `--dump-sounds` | Suppress game rendering and print the sound-event trace. Used by the parity harness. |
+| `--dump-fsm` | Print the expanded transition table and exit. Used by the parity harness. (Not implemented yet; exits with an error.) |
 
 Without `--script` and `--seed` there is no way to diff three programs, so
 these are not conveniences — they are the test interface.

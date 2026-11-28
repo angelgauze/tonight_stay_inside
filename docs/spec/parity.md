@@ -22,12 +22,15 @@ time during the demo.
 |---|------|---------------|
 | 1 | **No floating point in game logic.** Integers only. | `round()` is half-to-even in Python, `String.format` is half-up in Java, C++ iostreams default to 6 significant digits. Guaranteed divergence. |
 | 2 | **No hash-map iteration that affects output.** Iterate arrays, or sort keys first. | Python `dict` is insertion-ordered; `HashMap` and `unordered_map` are not. |
-| 3 | **ASCII only** in all output: no box-drawing characters, no emoji. | Java's `System.out` uses the platform charset; Windows consoles vary. |
+| 3 | **UTF-8 only**, written as explicit bytes. The menu banner in `data/menu_title.txt` is the one non-ASCII output; no emoji and no other locale-dependent characters. | Java's `System.out` uses the platform charset for text, so every language writes UTF-8 bytes through `emit` instead. |
 | 4 | **One PRNG, implemented by us** (see below). Never the language's built-in. | "Mersenne Twister" in Python and C++ shares a raw bit stream but not its seeding or range mapping. |
 | 5 | **All output goes through one `emit(line)` function** per implementation. | One place to control padding, flushing, and newlines. |
 | 6 | **Fixed RNG draw schedule.** The number and order of draws per turn is defined in `turn-order.md`. | An identical PRNG still diverges if one language draws conditionally. |
 | 7 | **No locale-sensitive formatting.** Format integers and hex by hand. | `String.format("%d", ...)` under a comma-decimal locale, and similar traps. |
 | 8 | **No wall-clock time in output or logic.** Turn counter, not timestamps. | Two runs one second apart must match. |
+| 9 | **Sound is a side channel.** Sound never prints, consumes randomness, or changes state; only the audio adapter may sleep, and only for the tone's duration. `--dump-sounds` prints a diffable trace. | The harness cannot hear speakers, so it diffs the decision instead. See `sound.md`. |
+| 10 | **Prompts and menus are data-driven.** Labels come from `data/prompts.txt` and rows from `data/menu.txt`; `Prompt` writes `<label> > ` with no newline, echoes the event, then writes a newline. | Every future menu reuses one component, so the echo is byte-identical in all three languages. |
+| 11 | **Raw terminal mode is an interactive adapter only.** It decodes arrows to `up`/`down`, never emits escape bytes into game output, and is bypassed entirely for `--script`. | The harness feeds tokens, not keypresses; terminal state must not affect the diff. |
 
 Colour is allowed, but only as hand-written ANSI escape codes gated by
 `--no-color` (and the `NO_COLOR` environment variable). Golden tests always run
@@ -78,18 +81,26 @@ catches an implementation bug rather than ratifying one.
 | Path | Produced by | Consumed by |
 |------|-------------|-------------|
 | `tests/parity/rng.seq` | `python/tools/rng_parity.py` | the parity harness, as the reference |
+| `tests/parity/sounds_<case>.seq` | Python game, `--dump-sounds` | the parity harness, as the reference |
+| `tests/golden/menu_<case>.txt` | Python game, `--script` | the parity harness, as the reference |
+| `data/prompts.txt`, `data/menu.txt` | hand-written | all three loaders, as menu data |
 | `tests/parity/dfa.txt` | Python DFA generator (later step) | the parity harness |
 
-**`rng.seq` is only ever regenerated from the Python implementation**, and the
-diff is reviewed before committing. Java and C++ are checked against it; they
-never produce it. Otherwise a bug present in two of three languages would
-"agree" and become the reference.
+**Reference files are only ever regenerated from the Python implementation** —
+`rng.seq`, the `sounds_*.seq` traces, and the `menu_*.txt` golden transcripts.
+The diff is reviewed before committing. Java and C++ are checked against these
+files; they never produce them. Otherwise a bug present in two of three
+languages would "agree" and become the reference.
 
 ## Running the harness
 
 ```
-scripts/parity.sh          # build all three, run, diff against rng.seq
-scripts/parity.sh --write  # regenerate rng.seq from Python (review the diff)
+scripts/parity.sh          # build all three, run, diff against the references
+scripts/parity.sh --write  # regenerate references from Python (review the diff)
+
+# Java raw input needs the vendored JLine jars on the classpath:
+javac -cp 'java/vendor/*' -d /tmp/tsi java/src/tsi/*.java
+java -cp '/tmp/tsi:java/vendor/*' tsi.Main
 ```
 
 The harness normalises `\r\n` to `\n` before diffing, so Windows line endings
@@ -100,8 +111,10 @@ on disk".
 
 1. Does it consume randomness? If so, add its draws to the schedule in
    `turn-order.md` first, and say exactly when they happen.
-2. Does it print anything? Route it through `emit`, using only integers and
-   ASCII.
+2. Does it print anything? Route it through `emit`, using integers and UTF-8
+   bytes only.
 3. Does it loop over a map? Iterate a sorted list or an array instead.
 4. Does it format a number? Hand-format it, or reuse the existing helpers.
 5. Add the case to `tests/golden/` and confirm all three implementations pass.
+6. If it plays a sound, add a row to `data/sounds.txt`, call `sound(id)` at the
+   decision point, and add the case to `tests/parity/sounds_<case>.seq`.

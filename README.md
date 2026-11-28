@@ -17,23 +17,27 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Specs (`docs/spec/`) | written |
 | Neighbor DFA (`data/`) | draft table, validated as total + reachable |
 | SplitMix64 PRNG, all three languages | done, parity verified |
-| Cross-language parity harness | done |
-| Python reference game | not started |
-| Java port | PRNG only |
-| C++ port | PRNG only |
+| Cross-language parity harness | done, extended to menu + sound traces |
+| Main menu, all three languages | done, raw arrow keys with `>>` marker |
+| Reusable prompt | done, label from `data/prompts.txt` |
+| Menu sounds, all three languages | done, menu events only |
+| Python reference game | menu only; turn loop not started |
+| Java port | PRNG + menu |
+| C++ port | PRNG + menu |
 | Command lexer (DFA) | specced, not built |
-| Golden transcripts | not started |
+| Golden transcripts | menu cases done; game cases not started |
 
 ## Layout
 
 ```
-docs/spec/        parity.md  fsm.md  commands.md  turn-order.md
-data/             neighbor.fsm  roll.table
-python/           src/tsi/{rng,fsm}.py   tools/   tests/
-java/             src/tsi/{Rng,RngParity}.java
-cpp/              src/{rng.hpp,rng.cpp,rng_parity.cpp}   CMakeLists.txt
+docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  menu.md  sound.md
+data/             neighbor.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt
+python/           src/tsi/{rng,fsm,menu,prompt,sound,main}.py   tools/   tests/
+java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/*.jar
+cpp/              src/{rng,menu,prompt,sound}.*  src/main.cpp  vendor/miniaudio.h  CMakeLists.txt
 scripts/          parity.sh
-tests/parity/     rng.seq        committed reference output
+tests/parity/     rng.seq  sounds_*.seq   committed reference output
+tests/golden/     menu_*.script  menu_*.txt   committed menu transcripts
 ```
 
 ## Requirements
@@ -41,9 +45,15 @@ tests/parity/     rng.seq        committed reference output
 - Python 3.11+
 - JDK 21+ (`javac`, `java`)
 - A C++20 compiler (`g++` or `clang++`), CMake 3.20+ if you use it
+- Optional: `pygame` for Python menu audio (`pip install pygame` in `.venv`)
+- Java raw keyboard input uses the vendored JLine 3 jars in `java/vendor/`
 
-No third-party runtime dependencies in any language. That is deliberate; see
-the reasoning in `docs/spec/parity.md`.
+There are no third-party dependencies in game logic: that is deliberate; see
+`docs/spec/parity.md`. The exceptions are audio playback — Python uses `pygame`,
+Java uses the JDK's `javax.sound.sampled`, and C++ uses the vendored
+`cpp/vendor/miniaudio.h` — and Java terminal input, which uses JLine. Both are
+adapters: audio is a side channel disabled in scripted and parity runs
+(`docs/spec/sound.md`), and raw mode is bypassed by `--script`.
 
 ## Running
 
@@ -58,13 +68,28 @@ Run the Python tests:
 ```
 cd python
 python3 -m venv .venv
-.venv/bin/pip install pytest
+.venv/bin/pip install pytest pygame
 .venv/bin/python -m pytest
 ```
 
-`python/pyproject.toml` holds tool configuration only (pytest paths, ruff,
-mypy); it is not a distributable package. pytest is the only third-party
-dependency anywhere, and it is a dev dependency — no game code imports it.
+`pygame` is optional: without it, menu sounds silently do nothing. Game
+logic never imports it. `python/pyproject.toml` holds tool configuration only
+(pytest paths, ruff, mypy); it is not a distributable package.
+
+Run the menu interactively in any language (add `--sound` to force audio on,
+or `--no-sound` to force it off):
+
+```
+python3 python/src/tsi/main.py
+javac -cp 'java/vendor/*' -d /tmp/tsi java/src/tsi/*.java && java -cp '/tmp/tsi:java/vendor/*' tsi.Main
+cmake -S cpp -B cpp/build && cmake --build cpp/build && ./cpp/build/tsi_game
+```
+
+Run a scripted menu session with the sound trace:
+
+```
+python3 python/src/tsi/main.py --script tests/golden/menu_play.script --dump-sounds
+```
 
 Check that all three languages agree:
 
@@ -100,11 +125,15 @@ Each of those is documented where it is enforced.
 | `docs/spec/fsm.md` | The Neighbor automaton, formally, and the rules that keep it a DFA |
 | `docs/spec/commands.md` | The command lexer and grammar automaton |
 | `docs/spec/turn-order.md` | Turn pipeline, RNG draw schedule, rendering, `debug fsm` |
+| `docs/spec/menu.md` | The main menu state, prompt component, raw input, and scripted input |
+| `docs/spec/sound.md` | Menu sound events, data format, and backend rules |
 
 ## Limitations
 
 - The transition table is a **draft**: total and reachable, but not balanced or
   playtested.
-- Desktop only. Keyboard only. ASCII only.
+- Desktop only. Keyboard only. UTF-8 output; the menu banner uses block characters and needs a UTF-8 terminal. Scripted runs are silent.
+- The banner is 146 columns wide and will wrap in narrow terminals.
+- Enter on an empty line only re-shows the prompt; select a row by its number. See `docs/spec/menu.md`.
 - Windows line endings are normalised by the harness rather than fought at the
   source.

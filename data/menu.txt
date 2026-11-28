@@ -1,0 +1,15 @@
+# Tonight, Stay Inside - main menu
+#
+# Read docs/spec/menu.md before editing this file.
+#
+# Format:
+#   <key> <label> <action>
+# key     one ASCII character, unique
+# label   one ASCII word, printed verbatim
+# action  play | exit
+#
+# Rows are rendered in file order. Do not reorder without regenerating the
+# golden transcripts.
+
+1 Play play
+2 Exit exit

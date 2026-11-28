@@ -1,0 +1,105 @@
+"""Entry point for the Python build of Tonight, Stay Inside.
+
+Only the menu exists so far; the turn loop is the next step. See
+docs/spec/menu.md and docs/spec/sound.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+# Running this file directly puts python/src/tsi on sys.path, not python/src.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tsi.menu import Menu, Reader  # noqa: E402
+from tsi.prompt import make_key_reader  # noqa: E402
+from tsi.sound import Sound  # noqa: E402
+
+DEFAULT_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
+
+
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Tonight, Stay Inside")
+    parser.add_argument("--seed", metavar="HEX", help="PRNG seed (unused by menu)")
+    parser.add_argument("--script", metavar="FILE", help="read events from a file")
+    parser.add_argument("--no-color", action="store_true", help="disable ANSI colour")
+    parser.add_argument("--sound", action="store_true", help="force menu audio on")
+    parser.add_argument("--no-sound", action="store_true", help="disable menu audio")
+    parser.add_argument(
+        "--dump-sounds", action="store_true", help="print the sound trace and exit"
+    )
+    parser.add_argument(
+        "--dump-fsm", action="store_true", help="dump the transition table and exit"
+    )
+    parser.add_argument("--data-dir", metavar="DIR", help="directory holding data files")
+    return parser.parse_args(argv)
+
+
+def sound_enabled(args: argparse.Namespace) -> bool:
+    if args.no_sound:
+        return False
+    if args.sound:
+        return True
+    if args.script is not None:
+        return False
+    return sys.stdout.isatty() and "NO_SOUND" not in os.environ
+
+
+def make_reader(script: str | None) -> Reader:
+    if script is None:
+        def read_stdin() -> str | None:
+            line = sys.stdin.readline()
+            if line == "":
+                return None
+            return line.rstrip("\n").rstrip("\r")
+
+        return read_stdin
+
+    lines = Path(script).read_text(encoding="ascii").splitlines()
+    pending = list(lines)
+
+    def read_script() -> str | None:
+        if not pending:
+            return None
+        return pending.pop(0)
+
+    return read_script
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.dump_fsm:
+        sys.stderr.write("error: --dump-fsm not implemented yet\n")
+        return 2
+
+    data_dir = Path(args.data_dir) if args.data_dir else DEFAULT_DATA_DIR
+    sound = Sound.load(data_dir / "sounds.txt", sound_enabled(args))
+
+    def write(text: str) -> None:
+        # Explicit UTF-8 bytes: the banner is not ASCII and stdout's locale
+        # encoding must not affect the parity diff. Prompts need an unflushed
+        # partial line, so this writes fragments rather than whole lines.
+        sys.stdout.buffer.write(text.encode("utf-8"))
+        sys.stdout.buffer.flush()
+
+    def emit(line: str) -> None:
+        write(line + "\n")
+
+    def silent(text: str) -> None:
+        return None
+
+    game_write = silent if args.dump_sounds else write
+    menu = Menu.load(data_dir / "menu.txt", game_write, sound)
+    read = make_reader(args.script) if args.script is not None else make_key_reader()
+    action = menu.run(read)
+    if args.dump_sounds:
+        sound.dump(emit)
+    sys.stdout.buffer.flush()
+    return 0 if action in ("play", "exit") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
