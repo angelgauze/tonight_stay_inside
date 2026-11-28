@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tsi.menu import Menu, Reader  # noqa: E402
 from tsi.screen import make_clear  # noqa: E402
 from tsi.sound import Sound  # noqa: E402
+from tsi.intro import render_intro  # noqa: E402
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
@@ -104,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
         data_dir / "menu.txt", game_write, sound, clear=clear, echo=echo
     )
     action = menu.run(make_reader(args.script))
+    if action == "play":
+        # Render the placeholder intro scene before the turn loop.
+        render_intro(game_write, data_dir)
     if args.dump_sounds:
         sound.dump(emit)
     sys.stdout.buffer.flush()

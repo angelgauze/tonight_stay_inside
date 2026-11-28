@@ -21,7 +21,7 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Main menu | Python prompt-driven; Java/C++ still arrow-based (port pending) |
 | Reusable prompt | done, label from `data/prompts.txt` |
 | Menu sounds | Python done; Java/C++ pending port |
-| Python reference game | menu only; turn loop not started |
+| Python reference game | menu only; turn loop not started; intro placeholder |
 | Java port | PRNG + menu |
 | C++ port | PRNG + menu |
 | Command lexer (DFA) | specced, not built |

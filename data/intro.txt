@@ -1,0 +1,18 @@
+# Tonight, Stay Inside - Intro
+# Intro scene data-driven for parity across languages.
+
+# The player watches TV when an emergency broadcast reports an aggressive entity
+# ravaging a secluded neighborhood.
+TV BROADCAST
+  Emergency broadcast: aggressive entity ravaging secluded neighborhood.
+  Time estimate to barricade: limited.
+
+# Looking out the window, the player sees the entity nearing their apartment building.
+LOOKING OUT
+  Entity approaching apartment building.
+
+# They estimate they have limited time to barricade their apartment and survive.
+TIME IS LIMITED
+  Secure your apartment before time runs out.
+
+Press ENTER to begin securing your apartment.
