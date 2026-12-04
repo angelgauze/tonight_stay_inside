@@ -1,9 +1,10 @@
 # Tonight, Stay Inside
 
-An open-source console game where you try to keep something *out* of your
-apartment. An autonomous Neighbor tries to get in, driven by a deterministic
-finite automaton; your typed commands are validated by a second automaton. The
-Neighbor and the entity from the emergency broadcast are the same character.
+An open-source console game where you barricade your apartment before a
+mysterious entity arrives. An autonomous Neighbor roams the building, driven by
+a deterministic finite automaton; your typed commands are validated by a second
+automaton. The Neighbor and the entity from the emergency broadcast are the same
+character.
 
 Built for CS205-2, Automata Theory and Formal Languages — Clem Studios.
 
@@ -16,17 +17,18 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Piece | State |
 |---|---|
 | Specs (`docs/spec/`) | written |
-| Neighbor DFA (`data/`) | draft table, validated as total + reachable |
+| Neighbor DFA (`data/`) | draft table, 6 states / 8 events / 48 transitions, validated as total + reachable |
 | SplitMix64 PRNG, all three languages | done, parity verified |
 | Cross-language parity harness | exists; currently red because the Java/C++ menus are pre-revert and the Java jars are absent |
 | Main menu | Python prompt-driven; Java/C++ still arrow-based (port pending) |
 | Reusable prompt | done, label from `data/prompts.txt` |
 | Menu sounds | Python done; Java/C++ pending port |
-| Python reference game | menu + intro + engine foundations; turn loop/renderer not started |
+| Python reference game | menu + intro + engine with encounters and endings; turn loop/renderer not started |
 | Java port | PRNG + menu |
 | C++ port | PRNG + menu |
 | Command lexer (DFA) | done (Python) |
-| Game engine (Phase 4) | dispatch, turn pipeline, Neighbor movement, terminal gating |
+| Game engine (Phase 5) | minutes countdown, occupied-room encounters, d20 checks, ending policy; crafting/recruitment dormant |
+| `--dump-fsm` | Python done; `tests/parity/dfa.txt` committed |
 | Golden transcripts | menu cases committed; 4 of 5 stale after the intro change; game cases not started |
 | Phase 0 game contract | specified in `docs/spec/`; not implemented |
 
@@ -39,7 +41,7 @@ python/           src/tsi/{rng,fsm,commands,world,engine,menu,prompt,screen,soun
 java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/README.md
 cpp/              src/{rng,menu,prompt,sound}.*  src/main.cpp  vendor/miniaudio.h  CMakeLists.txt
 scripts/          parity.sh
-tests/parity/     rng.seq  sounds_*.seq   committed reference output
+tests/parity/     rng.seq  dfa.txt  sounds_*.seq   committed reference output
 tests/golden/     menu_*.script  menu_*.txt   committed menu transcripts
 ```
 
@@ -138,6 +140,8 @@ Each of those is documented where it is enforced.
 
 - The transition table is a **draft**: total and reachable, but not balanced or
   playtested.
+- Crafting the spear and recruiting the Neighbor are specified but dormant; the
+  `talk` command always re-prompts and no command builds a spear.
 - Desktop only. Keyboard only. UTF-8 output; the menu banner uses block characters and needs a UTF-8 terminal. Scripted runs are silent.
 - The banner is 146 columns wide and will wrap in narrow terminals.
 - Enter on an empty line only re-shows the prompt; type a row's number or label. See `docs/spec/menu.md`.

@@ -50,6 +50,10 @@ class Rng:
         """Return a value in [1, 6]. Consumes exactly one 64-bit draw."""
         return self.below(6) + 1
 
+    def d20(self) -> int:
+        """Return a value in [1, 20]. Consumes exactly one 64-bit draw."""
+        return self.below(20) + 1
+
 
 def hex16(value: int) -> str:
     """Format as 16 lowercase hex digits. Locale-independent by construction."""

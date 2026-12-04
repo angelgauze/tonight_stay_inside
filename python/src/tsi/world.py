@@ -2,12 +2,12 @@
 
 The world owns physical facts: where the player and Neighbor are, the state of
 the door and window, what the player carries, how many barricade resources are
-available, the turn number, encounter progress, and the game outcome.
+available, the remaining countdown, encounter progress, and the game outcome.
 
 It does not own behavior. The Neighbor DFA decides what the Neighbor *does*;
-the RNG produces draws; the parser recognizes commands; and a future engine
-applies command effects. This module has no imports from those modules and no
-side effects.
+the RNG produces draws; the parser recognizes commands; and the engine applies
+command effects. This module has no imports from those modules and no side
+effects.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ class Room(Enum):
 
 
 class Surface(Enum):
-    """A boundary the Neighbor can probe."""
+    """A boundary the player can barricade."""
 
     DOOR = "door"
     WINDOW = "window"
@@ -63,7 +63,7 @@ class Item(Enum):
 
 
 class Objective(Enum):
-    """The five security tasks. Each completed task is worth one point."""
+    """The security tasks. Each completed task is worth one point."""
 
     DOOR_BARRICADED = "door_barricaded"
     WINDOW_BARRICADED = "window_barricaded"
@@ -114,13 +114,31 @@ COMMON_ROOMS: tuple[Room, ...] = (
 
 TALKS_TO_RECRUIT = 5
 
+# --- Phase 5 time and check constants --------------------------------------
+
+# The player has 90 minutes until the ending check. One minute is one unit.
+START_MINUTES = 90
+# Every accepted exploration action costs three minutes.
+EXPLORATION_MINUTES = 3
+# A normal encounter round costs one minute.
+ENCOUNTER_MINUTES = 1
+# The player needs at least this many completed objectives to survive.
+VICTORY_RATING = 3
+# A d20 result of at least this value wins an engagement.
+ENGAGE_TARGET = 10
+# The highest carried item bonus applies; bonuses never stack.
+ITEM_BONUS: Mapping[Item, int] = MappingProxyType(
+    {Item.MOP: 2, Item.SPEAR: 5}
+)
+
 
 @dataclass(frozen=True)
 class Recruitment:
     """Progress toward talking the Neighbor down.
 
-    ``recruited`` requires both a won engagement and five successful talks.
-    Whether a talk is legal right now is the future engine's concern.
+    Recruitment is dormant in Phase 5: the data structure and the ``talk``
+    command are reserved, but no engine path reaches ``recruited``. ``recruited``
+    requires both a won engagement and five successful talks.
     """
 
     engagement_won: bool = False
@@ -138,11 +156,34 @@ class Recruitment:
 
 
 @dataclass(frozen=True)
+class Encounter:
+    """An active occupied-room encounter.
+
+    ``room`` is the common room the player just entered and ``origin`` is the
+    room they came from. The origin is used when the player loses the
+    engagement and is pushed back. Encounter rooms are never the apartment.
+    """
+
+    room: Room
+    origin: Room
+
+    def __post_init__(self) -> None:
+        if self.room is Room.APARTMENT:
+            raise ValueError("encounters happen in common rooms")
+        if self.room is self.origin:
+            raise ValueError("an encounter needs a different origin room")
+        if self.room not in ROOM_EXITS[self.origin]:
+            raise ValueError("the encounter room must be adjacent to the origin")
+
+
+@dataclass(frozen=True)
 class World:
     """A complete snapshot of the game's physical state.
 
     ``neighbor_room`` is ``None`` while the Neighbor is outside the building.
-    Use ``dataclasses.replace`` to derive the next snapshot; do not mutate.
+    ``encounter`` is non-``None`` only while the player is resolving an
+    occupied-room encounter. Use ``dataclasses.replace`` to derive the next
+    snapshot; do not mutate.
     """
 
     player_room: Room
@@ -153,14 +194,16 @@ class World:
     inventory: frozenset[Item]
     room_items: Mapping[Room, frozenset[Item]]
     barricade_resources: int
-    turn: int
+    minutes_remaining: int
     recruitment: Recruitment
     outcome: Outcome
-    forced_surface: Surface | None = None
+    encounter: Encounter | None = None
 
     def __post_init__(self) -> None:
-        if self.turn < 0:
-            raise ValueError("turn must be non-negative")
+        if not 0 <= self.minutes_remaining <= START_MINUTES:
+            raise ValueError(
+                f"minutes_remaining must be between 0 and {START_MINUTES}"
+            )
         if self.barricade_resources < 0:
             raise ValueError("barricade_resources must be non-negative")
         if not isinstance(self.inventory, frozenset):
@@ -184,6 +227,12 @@ class World:
             placed |= items
         if placed & self.inventory:
             raise ValueError("an item cannot be both carried and in a room")
+
+        if self.encounter is not None:
+            if self.player_room is not self.encounter.room:
+                raise ValueError("the player must be in the encounter room")
+            if self.neighbor_room is not self.encounter.room:
+                raise ValueError("the neighbor must be in the encounter room")
 
     @property
     def objectives(self) -> frozenset[Objective]:
@@ -214,7 +263,7 @@ class World:
 
 
 def initial_world() -> World:
-    """Return the normative Slice 1 starting state."""
+    """Return the normative starting state."""
 
     return World(
         player_room=Room.APARTMENT,
@@ -225,8 +274,8 @@ def initial_world() -> World:
         inventory=frozenset(),
         room_items=ROOM_ITEMS,
         barricade_resources=1,
-        turn=0,
+        minutes_remaining=START_MINUTES,
         recruitment=Recruitment(),
         outcome=Outcome.PLAYING,
-        forced_surface=None,
+        encounter=None,
     )

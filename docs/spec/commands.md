@@ -53,6 +53,8 @@ use <item> on <target>
 status
 wait
 talk
+engage
+flee <room>
 quit
 ```
 
@@ -67,9 +69,9 @@ vocabulary, also in that file:
 ```
 
 `@target` is the union the `use` command can address: the two surfaces and the
-roof ladder. The Neighbor is not a `use` target; interaction with the Neighbor
-is the `talk` command. Slot words are single `WORD` tokens, so multi-word names
-are hyphenated (`duct-tape`).
+roof ladder. The Neighbor is not a `use` target. `@surface` is reserved for
+future surface actions. Slot words are single `WORD` tokens, so multi-word
+names are hyphenated (`duct-tape`).
 
 The declaration compiles to a DFA whose alphabet is `{WORD, INT, END}` plus
 the *match outcome* of each slot. Concretely, build a trie over the keyword
@@ -93,22 +95,25 @@ values are recovered afterwards from the token spans — the token after `take`
 is the item, and so on. Real lexers work exactly this way. Do not try to make
 the automaton remember anything.
 
-## Turn cost
+## Time cost
 
-Only valid time-consuming actions advance the turn. The command set is fixed:
-no optional arguments and no repetition.
+Only valid time-consuming actions advance the clock. The command set is fixed:
+no optional arguments and no repetition. Time is measured in minutes; see
+`turn-order.md`.
 
-| Command | Syntax | Turn | Player symbol |
+| Command | Syntax | Time | Player symbol |
 |---|---|---|---|
 | `help` | `help` | no | — |
 | `look` | `look` | no | — |
-| `take` | `take <item>` | yes | `PLAYER_NOISE` |
-| `go` | `go <room>` | yes | `PLAYER_NOISE` |
+| `take` | `take <item>` | 3 min | `PLAYER_NOISE` |
+| `go` | `go <room>` | 3 min | `PLAYER_NOISE` |
 | `inventory` | `inventory` | no | — |
-| `use` | `use <item> on <target>` | yes | `PLAYER_BARRICADE` when the action barricades a surface, otherwise `PLAYER_NOISE` |
+| `use` | `use <item> on <target>` | 3 min | `PLAYER_NOISE` |
 | `status` | `status` | no | — |
-| `wait` | `wait` | yes | — (only `TURN_END`) |
-| `talk` | `talk` | yes | `PLAYER_NOISE` |
+| `wait` | `wait` | 3 min | — (only `TURN_END`) |
+| `talk` | `talk` | no (dormant) | — |
+| `engage` | `engage` | 1 min (encounter only) | — |
+| `flee` | `flee <room>` | 2–3 min (encounter only) | — |
 | `quit` | `quit` | no | — |
 
 Informational commands (`help`, `look`, `inventory`, `status`) print their own
@@ -118,14 +123,14 @@ the `you` / `door` / `window` / `barricades` / `neighbor` lines — without the
 frame header, any other frame content, or a second prompt. `quit` prints
 `== goodbye ==` and ends the run.
 
-`talk` is declared in the grammar from the start so `data/commands.dfa` stays
-stable. In Slice 1 no Neighbor is available, so `talk` is an impossible action:
-it re-prompts and consumes no turn. In the full game it is a valid
-time-consuming action.
+`talk` is declared in the grammar so `data/commands.dfa` stays stable, but
+recruitment is **dormant** in Phase 5. `talk` always re-prompts and consumes no
+time. The `Recruitment` data structure and `Objective.NEIGHBOR_RECRUITED` are
+reserved for a later phase.
 
-### Phase 4 effects
+## Exploration effects
 
-Only these `use` pairs are implemented in Phase 4:
+The exploration `use` pairs are:
 
 | Command | Effect |
 |---|---|
@@ -133,13 +138,36 @@ Only these `use` pairs are implemented in Phase 4:
 | `use panels on window` | Sets the window to `barricaded`, consumes the panels and one barricade resource. The panels must be carried. |
 | `use screwdriver on ladder` | Sets the ladder to `broken`. The screwdriver is a tool and is **not** consumed. |
 
-Crafting, combat, encounters, and recruitment are later phases.
+Crafting is not implemented yet. The spear is a valid item and is worth a
+security point when carried, but there is no command that creates one.
 
-Once the DFA reaches `GONE` or `INSIDE`, gameplay commands (`wait`, `go`,
-`take`, `use`, `talk`) are rejected with `error: the game is over` without
-consuming a turn, emitting a symbol, or drawing from the PRNG. Informational
-commands and `quit` still work. The DFA terminal flag is not the game's
-victory/defeat verdict; `World.outcome` stays `playing` in Phase 4.
+## Encounter commands
+
+Entering a common room occupied by the Neighbor starts an encounter. While an
+encounter is active:
+
+- `engage` rolls a d20 and adds the highest carried item bonus (mop +2,
+  spear +5; bonuses never stack). A total of at least 10 wins: the Neighbor is
+  forced out and the encounter ends. A total below 10 loses: the player spends
+  8–10 minutes and is returned to the room they entered from.
+- `flee <room>` moves the player to an adjacent room, spending 2–3 minutes.
+  The Neighbor stays behind.
+- Every other gameplay command is rejected with
+  `error: deal with the neighbor first`. Informational commands and `quit`
+  still work.
+
+An encounter round costs 1 minute and does not update the Neighbor DFA.
+
+## Ending
+
+When the countdown reaches zero, the ending check runs. A security rating of at
+least 3 is a victory; otherwise it is a defeat. Once the outcome is set,
+gameplay commands are rejected with `error: the game is over` without
+consuming time, emitting a symbol, or drawing from the PRNG. Informational
+commands and `quit` still work.
+
+`GONE` is a DFA terminal state but does not end the run. The countdown
+continues and the player may keep exploring.
 
 `seed <int>` and `debug fsm` are not player commands. The seed is set with
 `--seed`, and the automaton is dumped with `--dump-fsm`; both are test and
@@ -169,9 +197,11 @@ order, subsets enumerated by BFS with a FIFO queue. Otherwise two runs produce
 isomorphic DFAs with different state numbering, and the committed artifact
 churns on every regeneration.
 
+`data/commands.dfa` is not generated yet; it remains a later parity step.
+
 ## Error handling
 
-Every rejection produces one of these, and none of them consume a turn:
+Every rejection produces one of these, and none of them consume time:
 
 | Situation | Message shape |
 |---|---|
@@ -185,10 +215,10 @@ Every rejection produces one of these, and none of them consume a turn:
 
 An impossible action is syntactically valid but cannot be applied to the
 current world state — taking an absent item, moving through a missing exit,
-barricading an already-barricaded surface, or talking with no Neighbor present.
-Like a syntax error it re-prompts and consumes no turn.
+barricading an already-barricaded surface, or engaging when no encounter is
+active. Like a syntax error it re-prompts and consumes no time.
 
-### Phase 4 impossible-action messages
+### Impossible-action messages
 
 | Situation | Message |
 |---|---|
@@ -204,8 +234,13 @@ Like a syntax error it re-prompts and consumes no turn.
 | `use` with no barricade resources | `error: you have no barricade materials` |
 | `use` an unsupported item/target pair | `error: that does not work` |
 | `talk` with no Neighbor in the room | `error: there is no one to talk to` |
-| `talk` with the Neighbor present in Phase 4 | `error: you cannot talk right now` |
-| any gameplay command after a DFA terminal state | `error: the game is over` |
+| `talk` with the Neighbor present (dormant) | `error: you cannot talk right now` |
+| any gameplay command during an encounter, except `engage`/`flee` | `error: deal with the neighbor first` |
+| `engage` outside an encounter | `error: there is no one to engage` |
+| `flee` outside an encounter | `error: there is nothing to flee from` |
+| `flee` to a non-adjacent room | `error: there is no exit that way` |
+| `flee` through a barricaded apartment door | `error: the door is blocked` |
+| any gameplay command after the ending check | `error: the game is over` |
 
 Messages contain no addresses, no stack traces, and no internal identifiers.
 The proposal's "terminate gracefully" requirement applies to crashes, not to

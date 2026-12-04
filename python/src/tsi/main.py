@@ -75,11 +75,14 @@ def make_reader(script: str | None) -> Reader:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    if args.dump_fsm:
-        sys.stderr.write("error: --dump-fsm not implemented yet\n")
-        return 2
-
     data_dir = Path(args.data_dir) if args.data_dir else DEFAULT_DATA_DIR
+    if args.dump_fsm:
+        from tsi.fsm import load_default as load_machine
+
+        sys.stdout.buffer.write(load_machine(data_dir).dump().encode("utf-8"))
+        sys.stdout.buffer.flush()
+        return 0
+
     sound = Sound.load(data_dir / "sounds.txt", sound_enabled(args))
 
     def write(text: str) -> None:

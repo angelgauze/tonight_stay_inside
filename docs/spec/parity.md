@@ -27,7 +27,7 @@ time during the demo.
 | 5 | **All output goes through one `emit(line)` function** per implementation. | One place to control padding, flushing, and newlines. |
 | 6 | **Fixed RNG draw schedule.** The number and order of draws per turn is defined in `turn-order.md`. | An identical PRNG still diverges if one language draws conditionally. |
 | 7 | **No locale-sensitive formatting.** Format integers and hex by hand. | `String.format("%d", ...)` under a comma-decimal locale, and similar traps. |
-| 8 | **No wall-clock time in output or logic.** Turn counter, not timestamps. | Two runs one second apart must match. |
+| 8 | **No wall-clock time in output or logic.** The in-game countdown, not timestamps. | Two runs one second apart must match. |
 | 9 | **Sound is a side channel.** Sound never prints, consumes randomness, or changes state; only the audio adapter may sleep, and only for the tone's duration. `--dump-sounds` prints a diffable trace. | The harness cannot hear speakers, so it diffs the decision instead. See `sound.md`. |
 | 10 | **Prompts and menus are data-driven.** Labels come from `data/prompts.txt` and rows from `data/menu.txt`; `Prompt` writes `<label> > ` with no newline, reads one line, and echoes it only in stream mode. | Every future menu reuses one component, so the echo is byte-identical in all three languages. |
 | 11 | **Interactive input and screen clearing are adapters only.** Input is line-based and repaints a single frame; no escape bytes reach scripted output, and both are bypassed entirely for `--script`. | The harness feeds tokens, not keypresses; terminal state must not affect the diff. |
@@ -58,7 +58,9 @@ below(n) = ((next_u64() >> 32) * n) >> 32      for 1 <= n < 2^31
 
 The result is uniform up to a bias of about 2^-32. That bias is irrelevant for
 dice, and — the point — it is *the same bias in all three implementations*.
-`below(6) + 1` is a d6.
+`below(6) + 1` is a d6, and `below(20) + 1` is a d20. Every bounded draw,
+including the 2–3 minute flee and 8–10 minute loss ranges, uses `below(n)`, so
+each consumes exactly one 64-bit output.
 
 ### Language-specific notes
 
@@ -84,7 +86,7 @@ catches an implementation bug rather than ratifying one.
 | `tests/parity/sounds_<case>.seq` | Python game, `--dump-sounds` | the parity harness, as the reference |
 | `tests/golden/menu_<case>.txt` | Python game, `--script` | the parity harness, as the reference |
 | `data/prompts.txt`, `data/menu.txt` | hand-written | all three loaders, as menu data |
-| `tests/parity/dfa.txt` | `--dump-fsm` (later step) | the parity harness; the Neighbor DFA only |
+| `tests/parity/dfa.txt` | `--dump-fsm` (Python; Java/C++ pending) | the parity harness once the ports implement `--dump-fsm`; the Neighbor DFA only |
 | `data/commands.dfa` | `python/tools/gen_commands_dfa.py` (later step) | all three command parsers; the command grammar only |
 
 `tests/parity/dfa.txt` and `data/commands.dfa` are separate artifacts for

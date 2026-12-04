@@ -1,8 +1,8 @@
-"""Tests for the Phase 4 game engine.
+"""Tests for the Phase 5 game engine.
 
 Covers dispatch, the exact turn pipeline, the seed-42 integration sequence,
-deterministic room movement, the canonical ``use`` effects, terminal gating,
-and the separation between the DFA's terminal states and the game outcome.
+deterministic room movement, exploration actions, occupied-room encounters,
+d20 checks with equipment bonuses, the countdown, and the ending policy.
 """
 
 from __future__ import annotations
@@ -18,20 +18,20 @@ from tsi.engine import (
     Engine,
     neighbor_observable,
     neighbor_room_candidates,
-    probe_surface,
-    surface_event,
-    surface_state,
 )
 from tsi.fsm import load_default as load_machine
 from tsi.world import (
     COMMON_ROOMS,
+    ENCOUNTER_MINUTES,
+    EXPLORATION_MINUTES,
+    START_MINUTES,
+    Encounter,
     Item,
     LadderState,
     Objective,
     Outcome,
     Recruitment,
     Room,
-    Surface,
     SurfaceState,
     World,
     initial_world,
@@ -50,6 +50,8 @@ GAMEPLAY_LINES = [
     "use couch on door",
     "use screwdriver on ladder",
     "talk",
+    "engage",
+    "flee laundry",
 ]
 
 
@@ -78,22 +80,47 @@ def world_without(room: Room, item: Item, **changes: object) -> World:
     return replace(initial_world(), room_items=room_items, **changes)
 
 
-def drive_to_inside(engine: Engine) -> None:
-    for _ in range(5):
+def encounter_world(
+    *items: Item,
+    room: Room = Room.LAUNDRY,
+    origin: Room = Room.APARTMENT,
+    **changes: object,
+) -> World:
+    base = world_with(**changes)
+    if items:
+        room_items = dict(base.room_items)
+        for item in items:
+            for held_room, contents in room_items.items():
+                if item in contents:
+                    room_items[held_room] = contents - {item}
+        base = replace(
+            base, room_items=room_items, inventory=frozenset(items)
+        )
+    return replace(
+        base,
+        player_room=room,
+        neighbor_room=room,
+        encounter=Encounter(room=room, origin=origin),
+    )
+
+
+def drive_to_gone(engine: Engine) -> None:
+    for _ in range(6):
         result = engine.submit("wait")
         assert result.kind == "turn"
-    assert engine.dfa_state == "INSIDE"
+    assert engine.dfa_state == "GONE"
 
 
 # --- construction and dispatch ---------------------------------------------
 
 
-def test_default_engine_starts_from_the_slice_1_state() -> None:
+def test_default_engine_starts_from_the_initial_state() -> None:
     engine = Engine.from_default(DATA)
     assert engine.world == initial_world()
     assert engine.dfa_state == "ASLEEP"
     assert engine.seed == 42
     assert engine.terminal is False
+    assert engine.game_over is False
     assert engine.draw_count == 0
 
 
@@ -117,7 +144,7 @@ def test_empty_line_is_not_a_turn() -> None:
     assert result.world is before
     assert result.emitted == ()
     assert result.draws == ()
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 def test_parse_error_is_rejected_without_a_turn() -> None:
@@ -128,7 +155,7 @@ def test_parse_error_is_rejected_without_a_turn() -> None:
     assert result.message == "error: unknown command 'dance'"
     assert result.world is before
     assert result.draws == ()
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 @pytest.mark.parametrize("line", ["help", "look", "inventory", "status"])
@@ -141,7 +168,7 @@ def test_informational_commands_do_not_change_state(line: str) -> None:
     assert result.world is before
     assert result.emitted == ()
     assert result.draws == ()
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 def test_quit_is_not_a_turn() -> None:
@@ -151,7 +178,7 @@ def test_quit_is_not_a_turn() -> None:
     assert result.kind == "quit"
     assert result.world is before
     assert result.draws == ()
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 @pytest.mark.parametrize(
@@ -162,7 +189,7 @@ def test_non_turn_inputs_consume_no_rng(line: str) -> None:
     result = engine.submit(line)
     assert result.draws == ()
     assert engine.draw_count == 0
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 # --- verified seed-42 sequence ---------------------------------------------
@@ -171,81 +198,128 @@ def test_non_turn_inputs_consume_no_rng(line: str) -> None:
 def test_seed_42_wait_sequence_is_exact() -> None:
     engine = make_engine()
     expected = [
-        ("STIRRING", (), ("TURN_END",)),
-        ("PROWLING", (Draw("room", 2),), ("TURN_END",)),
+        ("STIRRING", None, (), ("TURN_END",)),
+        ("PROWLING", Room.RECEPTION, (Draw("room", 2),), ("TURN_END",)),
         (
-            "PROBING_DOOR",
-            (Draw("d6", 1),),
+            "PROWLING",
+            Room.LAUNDRY,
+            (Draw("d6", 1), Draw("room", 0)),
             ("TURN_END", "ROLL_1"),
         ),
-        ("BREAKING_IN", (), ("SURFACE_OPEN",)),
-        ("INSIDE", (), ("SURFACE_OPEN",)),
+        (
+            "PROWLING",
+            Room.ROOF,
+            (Draw("d6", 3), Draw("room", 0)),
+            ("TURN_END", "ROLL_3"),
+        ),
+        ("RETREAT", None, (Draw("d6", 6),), ("TURN_END", "ROLL_6")),
+        ("GONE", None, (), ("TURN_END",)),
     ]
 
-    for turn, (state, draws, emitted) in enumerate(expected, start=1):
+    for turn, (state, neighbor, draws, emitted) in enumerate(
+        expected, start=1
+    ):
         result = engine.submit("wait")
         assert result.kind == "turn"
         assert result.dfa_state == state
+        assert result.world.neighbor_room is neighbor
         assert result.draws == draws
         assert result.emitted == emitted
-        assert engine.world.turn == turn
+        assert result.world.minutes_remaining == (
+            START_MINUTES - turn * EXPLORATION_MINUTES
+        )
 
     assert engine.terminal is True
-    assert engine.world.neighbor_room is Room.APARTMENT
-    assert engine.world.forced_surface is None
     assert engine.world.outcome is Outcome.PLAYING
-    assert engine.draw_count == 2
+    assert engine.draw_count == 6
 
 
-def test_seed_42_sixth_wait_is_terminal_and_does_not_advance() -> None:
+def test_gone_does_not_end_the_run() -> None:
     engine = make_engine()
-    drive_to_inside(engine)
-    world = engine.world
+    drive_to_gone(engine)
+    before = engine.world.minutes_remaining
+
     result = engine.submit("wait")
+
+    assert result.kind == "turn"
+    assert result.dfa_state == "GONE"
+    assert engine.terminal is True
+    assert result.world.minutes_remaining == before - EXPLORATION_MINUTES
+    assert result.world.outcome is Outcome.PLAYING
+    assert result.world.neighbor_room is None
+
+
+# --- countdown and ending ---------------------------------------------------
+
+
+def test_timeout_with_three_objectives_is_victory() -> None:
+    world = world_with(
+        minutes_remaining=3,
+        door=SurfaceState.BARRICADED,
+        window=SurfaceState.BARRICADED,
+        ladder=LadderState.BROKEN,
+    )
+    engine = make_engine(world=world)
+
+    result = engine.submit("wait")
+
+    assert result.kind == "turn"
+    assert result.world.minutes_remaining == 0
+    assert result.world.security_rating == 3
+    assert result.world.outcome is Outcome.VICTORY
+    assert engine.game_over is True
+
+
+def test_timeout_with_two_objectives_is_defeat() -> None:
+    world = world_with(
+        minutes_remaining=3,
+        door=SurfaceState.BARRICADED,
+        window=SurfaceState.BARRICADED,
+    )
+    engine = make_engine(world=world)
+
+    result = engine.submit("wait")
+
+    assert result.world.minutes_remaining == 0
+    assert result.world.security_rating == 2
+    assert result.world.outcome is Outcome.DEFEAT
+
+
+def test_timeout_clamps_the_countdown_at_zero() -> None:
+    engine = make_engine(world=world_with(minutes_remaining=1))
+    result = engine.submit("wait")
+    assert result.world.minutes_remaining == 0
+    assert result.world.outcome is Outcome.DEFEAT
+
+
+def test_game_over_gates_gameplay() -> None:
+    world = world_with(minutes_remaining=0, outcome=Outcome.DEFEAT)
+    engine = make_engine(world=world)
+
+    result = engine.submit("wait")
+
     assert result.kind == "terminal"
     assert result.message == "error: the game is over"
     assert result.world is world
-    assert result.dfa_state == "INSIDE"
-    assert result.emitted == ()
     assert result.draws == ()
-    assert engine.world.turn == 5
-    assert engine.draw_count == 2
-
-
-# --- terminal gating --------------------------------------------------------
+    assert engine.world is world
 
 
 @pytest.mark.parametrize("line", GAMEPLAY_LINES)
-def test_terminal_gate_blocks_gameplay(line: str) -> None:
-    engine = make_engine()
-    drive_to_inside(engine)
-    world = engine.world
+def test_game_over_blocks_every_gameplay_command(line: str) -> None:
+    world = world_with(minutes_remaining=0, outcome=Outcome.DEFEAT)
+    engine = make_engine(world=world)
     state = engine.dfa_state
     draws = engine.draw_count
 
     result = engine.submit(line)
 
     assert result.kind == "terminal"
-    assert result.terminal is True
-    assert result.message == "error: the game is over"
     assert result.world is world
     assert result.dfa_state == state
     assert result.emitted == ()
     assert result.draws == ()
-    assert engine.world is world
-    assert engine.dfa_state == state
     assert engine.draw_count == draws
-    assert engine.world.turn == 5
-
-
-def test_terminal_gate_is_idempotent() -> None:
-    engine = make_engine()
-    drive_to_inside(engine)
-    first = engine.submit("wait")
-    second = engine.submit("wait")
-    assert first.kind == second.kind == "terminal"
-    assert first.world is second.world
-    assert first.draws == second.draws == ()
 
 
 @pytest.mark.parametrize(
@@ -261,43 +335,20 @@ def test_terminal_gate_is_idempotent() -> None:
         ("go kitchen", "rejected", None),
     ],
 )
-def test_terminal_allows_non_gameplay_inputs(
+def test_game_over_allows_non_gameplay_inputs(
     line: str, kind: str, info: str | None
 ) -> None:
-    engine = make_engine()
-    drive_to_inside(engine)
-    world = engine.world
-    state = engine.dfa_state
-    draws = engine.draw_count
+    world = world_with(minutes_remaining=0, outcome=Outcome.DEFEAT)
+    engine = make_engine(world=world)
 
     result = engine.submit(line)
 
     assert result.kind == kind
     assert result.world is world
-    assert result.dfa_state == state
     assert result.emitted == ()
     assert result.draws == ()
-    assert engine.world is world
-    assert engine.draw_count == draws
     if info is not None:
         assert result.info == info
-
-
-def test_gone_is_terminal_and_keeps_outcome_playing() -> None:
-    engine = make_engine(dfa_state="RETREAT")
-    result = engine.submit("wait")
-    assert result.kind == "turn"
-    assert engine.dfa_state == "GONE"
-    assert engine.terminal is True
-    assert engine.world.turn == 1
-    assert engine.draw_count == 0
-    assert engine.world.outcome is Outcome.PLAYING
-    assert engine.world.neighbor_room is None
-
-    gated = engine.submit("wait")
-    assert gated.kind == "terminal"
-    assert engine.world.turn == 1
-    assert engine.draw_count == 0
 
 
 @pytest.mark.parametrize(
@@ -305,9 +356,8 @@ def test_gone_is_terminal_and_keeps_outcome_playing() -> None:
     [
         ("ASLEEP", False),
         ("PROWLING", False),
-        ("BREAKING_IN", False),
+        ("RETREAT", False),
         ("GONE", True),
-        ("INSIDE", True),
     ],
 )
 def test_terminal_flag_mirrors_the_dfa(state: str, expected: bool) -> None:
@@ -328,14 +378,14 @@ def test_roll_5_draws_the_d6_before_the_room() -> None:
     assert engine.draw_count == 2
 
 
-def test_d6_probe_has_no_room_draw() -> None:
+def test_a_d6_turn_also_draws_a_room_when_prowling() -> None:
     engine = make_engine(seed=42)
     engine.submit("wait")
     engine.submit("wait")
     result = engine.submit("wait")
-    assert engine.dfa_state == "PROBING_DOOR"
-    assert result.draws == (Draw("d6", 1),)
-    assert engine.draw_count == 2
+    assert engine.dfa_state == "PROWLING"
+    assert result.draws == (Draw("d6", 1), Draw("room", 0))
+    assert engine.draw_count == 3
 
 
 @pytest.mark.parametrize(
@@ -346,6 +396,8 @@ def test_d6_probe_has_no_room_draw() -> None:
         "talk",
         "use mop on door",
         "use screwdriver on ladder",
+        "engage",
+        "flee laundry",
     ],
 )
 def test_rejected_actions_consume_no_rng(line: str) -> None:
@@ -354,69 +406,70 @@ def test_rejected_actions_consume_no_rng(line: str) -> None:
     assert result.kind == "rejected"
     assert result.draws == ()
     assert engine.draw_count == 0
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 # --- Neighbor movement ------------------------------------------------------
 
 
 def test_prowling_from_outside_uses_all_common_rooms() -> None:
-    engine = make_engine(
-        seed=42,
-        world=world_with(door=SurfaceState.SECURED),
-        dfa_state="PROBING_DOOR",
-    )
+    engine = make_engine(seed=42, dfa_state="DECIDING")
     result = engine.submit("wait")
     assert engine.dfa_state == "PROWLING"
-    assert engine.world.neighbor_room is Room.RECEPTION
-    assert result.draws == (Draw("room", 2),)
-    assert engine.draw_count == 1
+    assert engine.world.neighbor_room is Room.LAUNDRY
+    assert result.draws == (Draw("d6", 5), Draw("room", 0))
+    assert engine.draw_count == 2
 
 
 def test_prowling_turn_moves_even_when_already_prowling() -> None:
     world = world_with(
         player_room=Room.RECEPTION,
         neighbor_room=Room.ROOF,
-        door=SurfaceState.SECURED,
     )
     engine = make_engine(seed=42, world=world, dfa_state="PROWLING")
     result = engine.submit("take mop")
     assert engine.dfa_state == "PROWLING"
-    assert engine.world.neighbor_room is Room.JANITOR
-    assert result.draws == (Draw("room", 1),)
+    assert engine.world.neighbor_room is Room.LAUNDRY
+    assert result.draws == (Draw("d6", 5), Draw("room", 0))
     assert Item.MOP in engine.world.inventory
 
 
 @pytest.mark.parametrize(
-    "current,candidates",
+    "current,player_room,candidates",
     [
-        (None, COMMON_ROOMS),
-        (Room.LAUNDRY, (Room.ROOF, Room.RECEPTION)),
-        (Room.ROOF, (Room.LAUNDRY, Room.JANITOR)),
-        (Room.RECEPTION, (Room.LAUNDRY, Room.JANITOR)),
-        (Room.JANITOR, (Room.ROOF, Room.RECEPTION)),
+        (None, Room.APARTMENT, COMMON_ROOMS),
+        (Room.LAUNDRY, Room.APARTMENT, (Room.ROOF, Room.RECEPTION)),
+        (Room.LAUNDRY, Room.ROOF, (Room.RECEPTION,)),
+        (Room.ROOF, Room.LAUNDRY, (Room.JANITOR,)),
+        (Room.RECEPTION, Room.LAUNDRY, (Room.JANITOR,)),
+        (Room.JANITOR, Room.APARTMENT, (Room.ROOF, Room.RECEPTION)),
     ],
 )
-def test_neighbor_room_candidates(
-    current: Room | None, candidates: tuple[Room, ...]
+def test_neighbor_room_candidates_exclude_the_player_room(
+    current: Room | None,
+    player_room: Room,
+    candidates: tuple[Room, ...],
 ) -> None:
-    assert neighbor_room_candidates(current) == candidates
+    assert (
+        neighbor_room_candidates(current, player_room) == candidates
+    )
     assert Room.APARTMENT not in candidates
+    assert player_room not in candidates
 
 
 def test_prowling_never_places_the_neighbor_in_the_apartment() -> None:
     for current in (None, *COMMON_ROOMS):
-        assert Room.APARTMENT not in neighbor_room_candidates(current)
+        assert Room.APARTMENT not in neighbor_room_candidates(
+            current, Room.APARTMENT
+        )
 
 
-def test_inside_places_the_neighbor_in_the_apartment() -> None:
-    engine = make_engine(
-        world=world_with(forced_surface=Surface.DOOR),
-        dfa_state="BREAKING_IN",
-    )
-    engine.submit("wait")
-    assert engine.dfa_state == "INSIDE"
-    assert engine.world.neighbor_room is Room.APARTMENT
+def test_prowling_never_places_the_neighbor_in_the_player_room() -> None:
+    for current in (None, *COMMON_ROOMS):
+        for player_room in COMMON_ROOMS:
+            assert player_room not in neighbor_room_candidates(
+                current, player_room
+            )
 
 
 # --- movement ---------------------------------------------------------------
@@ -428,7 +481,9 @@ def test_go_adjacent_room(room: Room) -> None:
     result = engine.submit(f"go {room.value}")
     assert result.kind == "turn"
     assert engine.world.player_room is room
-    assert engine.world.turn == 1
+    assert engine.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
     assert "PLAYER_NOISE" in result.emitted
 
 
@@ -438,7 +493,7 @@ def test_go_non_adjacent_or_same_room_is_rejected(line: str) -> None:
     result = engine.submit(line)
     assert result.kind == "rejected"
     assert result.message == "error: there is no exit that way"
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 def test_barricaded_door_blocks_leaving() -> None:
@@ -447,7 +502,7 @@ def test_barricaded_door_blocks_leaving() -> None:
     assert result.kind == "rejected"
     assert result.message == "error: the door is blocked"
     assert engine.world.player_room is Room.APARTMENT
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 def test_barricaded_door_blocks_entering() -> None:
@@ -470,7 +525,9 @@ def test_take_moves_an_item_into_inventory() -> None:
     assert result.kind == "turn"
     assert engine.world.inventory == frozenset({Item.MOP})
     assert Item.MOP not in engine.world.room_items[Room.RECEPTION]
-    assert engine.world.turn == 1
+    assert engine.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
 
 
 def test_taking_panels_adds_a_barricade_resource() -> None:
@@ -490,7 +547,7 @@ def test_taking_an_absent_item_is_rejected() -> None:
     result = engine.submit("take mop")
     assert result.kind == "rejected"
     assert result.message == "error: there is no mop here"
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
 
 
 def test_taking_the_same_item_twice_is_rejected() -> None:
@@ -499,10 +556,12 @@ def test_taking_the_same_item_twice_is_rejected() -> None:
     result = engine.submit("take mop")
     assert result.kind == "rejected"
     assert result.message == "error: there is no mop here"
-    assert engine.world.turn == 1
+    assert engine.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
 
 
-# --- the three canonical use effects ---------------------------------------
+# --- the canonical use effects ---------------------------------------------
 
 
 def test_use_couch_on_door() -> None:
@@ -514,7 +573,7 @@ def test_use_couch_on_door() -> None:
     assert Item.COUCH not in engine.world.inventory
     assert engine.world.barricade_resources == 0
     assert Objective.DOOR_BARRICADED in engine.world.objectives
-    assert result.emitted[0] == "PLAYER_BARRICADE"
+    assert result.emitted[0] == "PLAYER_NOISE"
 
 
 def test_use_couch_from_inventory() -> None:
@@ -566,7 +625,7 @@ def test_use_panels_on_window() -> None:
     assert engine.world.inventory == frozenset()
     assert engine.world.barricade_resources == 1
     assert Objective.WINDOW_BARRICADED in engine.world.objectives
-    assert result.emitted[0] == "PLAYER_BARRICADE"
+    assert result.emitted[0] == "PLAYER_NOISE"
 
 
 def test_use_panels_not_carried() -> None:
@@ -647,7 +706,9 @@ def test_use_screwdriver_twice_is_rejected() -> None:
     result = engine.submit("use screwdriver on ladder")
     assert result.kind == "rejected"
     assert result.message == "error: the ladder is already broken"
-    assert engine.world.turn == 1
+    assert engine.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
 
 
 def test_use_screwdriver_from_the_wrong_room() -> None:
@@ -685,7 +746,7 @@ def test_use_with_a_wrong_pair_is_rejected(line: str) -> None:
     assert result.message == "error: that does not work"
 
 
-# --- talking ----------------------------------------------------------------
+# --- talking (dormant) ------------------------------------------------------
 
 
 def test_talk_without_the_neighbor_is_rejected() -> None:
@@ -693,7 +754,7 @@ def test_talk_without_the_neighbor_is_rejected() -> None:
     result = engine.submit("talk")
     assert result.kind == "rejected"
     assert result.message == "error: there is no one to talk to"
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
     assert engine.draw_count == 0
     assert engine.world.recruitment == Recruitment()
 
@@ -703,77 +764,249 @@ def test_talk_with_the_neighbor_present_is_rejected() -> None:
     result = engine.submit("talk")
     assert result.kind == "rejected"
     assert result.message == "error: you cannot talk right now"
-    assert engine.world.turn == 0
+    assert engine.world.minutes_remaining == START_MINUTES
     assert engine.draw_count == 0
 
 
-# --- surface helpers and forced_surface ------------------------------------
+# --- encounters -------------------------------------------------------------
 
 
-def test_probe_surface_mapping() -> None:
-    world = initial_world()
-    assert probe_surface("PROBING_DOOR", world) is Surface.DOOR
-    assert probe_surface("PROBING_WINDOW", world) is Surface.WINDOW
-    assert probe_surface("ASLEEP", world) is None
-    assert (
-        probe_surface(
-            "BREAKING_IN", world_with(forced_surface=Surface.WINDOW)
-        )
-        is Surface.WINDOW
-    )
-    with pytest.raises(ValueError):
-        probe_surface("BREAKING_IN", world)
+def test_entering_an_occupied_room_starts_an_encounter() -> None:
+    world = world_with(player_room=Room.APARTMENT, neighbor_room=Room.LAUNDRY)
+    engine = make_engine(world=world, dfa_state="PROWLING")
 
+    result = engine.submit("go laundry")
 
-def test_surface_state_and_event_mapping() -> None:
-    world = initial_world()
-    assert surface_state(world, Surface.DOOR) is SurfaceState.OPEN
-    assert surface_state(world, Surface.WINDOW) is SurfaceState.SECURED
-    assert surface_event(SurfaceState.OPEN) == "SURFACE_OPEN"
-    assert surface_event(SurfaceState.SECURED) == "SURFACE_SECURED"
-    assert surface_event(SurfaceState.BARRICADED) == "SURFACE_BARRICADED"
-
-
-def test_breaking_in_without_a_forced_surface_is_an_invariant_error() -> None:
-    engine = make_engine(dfa_state="BREAKING_IN")
-    with pytest.raises(ValueError):
-        engine.submit("wait")
-    assert engine.world.turn == 0
-    assert engine.dfa_state == "BREAKING_IN"
-
-
-def test_forced_surface_is_cleared_when_leaving_breaking_in() -> None:
-    engine = make_engine(
-        world=world_with(forced_surface=Surface.DOOR),
-        dfa_state="BREAKING_IN",
-    )
-    result = engine.submit("use couch on door")
     assert result.kind == "turn"
-    assert engine.dfa_state == "GONE"
-    assert engine.world.forced_surface is None
-    assert engine.world.door is SurfaceState.BARRICADED
+    assert result.world.encounter == Encounter(
+        room=Room.LAUNDRY, origin=Room.APARTMENT
+    )
+    assert result.world.player_room is Room.LAUNDRY
+    assert result.world.neighbor_room is Room.LAUNDRY
+    assert result.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
+    assert result.emitted == ()
+    assert result.draws == ()
+    assert engine.dfa_state == "PROWLING"
+    assert engine.draw_count == 0
+
+
+def test_entering_an_unoccupied_room_does_not_start_an_encounter() -> None:
+    world = world_with(player_room=Room.APARTMENT, neighbor_room=Room.ROOF)
+    engine = make_engine(world=world, dfa_state="PROWLING")
+
+    result = engine.submit("go laundry")
+
+    assert result.world.encounter is None
+    assert "PLAYER_NOISE" in result.emitted
+
+
+def test_an_encounter_blocks_other_actions() -> None:
+    engine = make_engine(
+        world=encounter_world(), dfa_state="PROWLING"
+    )
+    before = engine.world
+
+    result = engine.submit("take mop")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: deal with the neighbor first"
+    assert result.world is before
+    assert engine.draw_count == 0
+
+
+def test_engage_win_forces_the_neighbor_out() -> None:
+    engine = make_engine(
+        seed=42, world=encounter_world(), dfa_state="PROWLING"
+    )
+
+    result = engine.submit("engage")
+
+    assert result.kind == "turn"
+    assert result.draws == (Draw("d20", 15),)
+    assert result.world.encounter is None
+    assert result.world.neighbor_room is None
+    assert result.world.player_room is Room.LAUNDRY
+    assert result.world.minutes_remaining == (
+        START_MINUTES - ENCOUNTER_MINUTES
+    )
+    assert result.emitted == ()
+    assert engine.dfa_state == "PROWLING"
+    assert engine.draw_count == 1
+
+
+def test_engage_loss_costs_time_and_returns_the_player() -> None:
+    engine = make_engine(
+        seed=3, world=encounter_world(), dfa_state="PROWLING"
+    )
+
+    result = engine.submit("engage")
+
+    assert result.kind == "turn"
+    assert result.draws == (Draw("d20", 3), Draw("loss", 10))
+    assert result.world.encounter is None
+    assert result.world.player_room is Room.APARTMENT
+    assert result.world.neighbor_room is Room.LAUNDRY
+    assert result.world.minutes_remaining == START_MINUTES - 10
+    assert result.emitted == ()
+    assert engine.draw_count == 2
+
+
+def test_mop_bonus_turns_a_near_miss_into_a_win() -> None:
+    engine = make_engine(
+        seed=7,
+        world=encounter_world(Item.MOP),
+        dfa_state="PROWLING",
+    )
+
+    result = engine.submit("engage")
+
+    assert result.draws == (Draw("d20", 8),)
+    assert result.world.encounter is None
+    assert result.world.neighbor_room is None
+
+
+def test_item_bonuses_do_not_stack() -> None:
+    engine = make_engine(
+        seed=3,
+        world=encounter_world(Item.MOP, Item.SPEAR),
+        dfa_state="PROWLING",
+    )
+
+    result = engine.submit("engage")
+
+    # Highest bonus is the spear's +5: 3 + 5 = 8, a loss. Stacking would be 10.
+    assert result.draws == (Draw("d20", 3), Draw("loss", 10))
+    assert result.world.encounter is None
+    assert result.world.player_room is Room.APARTMENT
+
+
+def test_spear_bonus_can_win_an_engagement() -> None:
+    engine = make_engine(
+        seed=99,
+        world=encounter_world(Item.SPEAR),
+        dfa_state="PROWLING",
+    )
+
+    result = engine.submit("engage")
+
+    assert result.draws == (Draw("d20", 6),)
+    assert result.world.encounter is None
+    assert result.world.neighbor_room is None
+
+
+def test_flee_moves_the_player_and_ends_the_encounter() -> None:
+    engine = make_engine(
+        seed=3, world=encounter_world(), dfa_state="PROWLING"
+    )
+
+    result = engine.submit("flee reception")
+
+    assert result.kind == "turn"
+    assert result.draws == (Draw("flee", 2),)
+    assert result.world.encounter is None
+    assert result.world.player_room is Room.RECEPTION
+    assert result.world.neighbor_room is Room.LAUNDRY
+    assert result.world.minutes_remaining == START_MINUTES - 2
+    assert result.emitted == ()
+    assert engine.draw_count == 1
+
+
+def test_flee_can_cost_three_minutes() -> None:
+    engine = make_engine(
+        seed=1, world=encounter_world(), dfa_state="PROWLING"
+    )
+
+    result = engine.submit("flee roof")
+
+    assert result.draws == (Draw("flee", 3),)
+    assert result.world.player_room is Room.ROOF
+    assert result.world.minutes_remaining == START_MINUTES - 3
+
+
+def test_flee_to_a_non_adjacent_room_is_rejected() -> None:
+    engine = make_engine(
+        world=encounter_world(), dfa_state="PROWLING"
+    )
+
+    result = engine.submit("flee janitor")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: there is no exit that way"
+    assert engine.world.encounter is not None
+    assert engine.draw_count == 0
+
+
+def test_flee_through_a_barricaded_door_is_rejected() -> None:
+    engine = make_engine(
+        world=encounter_world(door=SurfaceState.BARRICADED),
+        dfa_state="PROWLING",
+    )
+
+    result = engine.submit("flee apartment")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: the door is blocked"
+    assert engine.world.encounter is not None
+
+
+def test_engage_outside_an_encounter_is_rejected() -> None:
+    engine = make_engine()
+    result = engine.submit("engage")
+    assert result.kind == "rejected"
+    assert result.message == "error: there is no one to engage"
+
+
+def test_flee_outside_an_encounter_is_rejected() -> None:
+    engine = make_engine()
+    result = engine.submit("flee laundry")
+    assert result.kind == "rejected"
+    assert result.message == "error: there is nothing to flee from"
+
+
+def test_an_encounter_round_can_expire_the_countdown() -> None:
+    engine = make_engine(
+        seed=42,
+        world=encounter_world(minutes_remaining=1),
+        dfa_state="PROWLING",
+    )
+
+    result = engine.submit("engage")
+
+    assert result.world.minutes_remaining == 0
+    assert result.world.outcome is Outcome.DEFEAT
+    assert engine.game_over is True
+
+
+def test_an_encounter_loss_can_expire_the_countdown() -> None:
+    engine = make_engine(
+        seed=3,
+        world=encounter_world(minutes_remaining=1),
+        dfa_state="PROWLING",
+    )
+
+    result = engine.submit("engage")
+
+    assert result.world.minutes_remaining == 0
+    assert result.world.outcome is Outcome.DEFEAT
+
+
+# --- observability ----------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "state,forced,label",
+    "state,label",
     [
-        ("ASLEEP", None, "distant"),
-        ("STIRRING", None, "distant"),
-        ("PROWLING", None, "roaming"),
-        ("PROBING_DOOR", None, "at the door"),
-        ("PROBING_WINDOW", None, "at the window"),
-        ("BREAKING_IN", Surface.DOOR, "at the door"),
-        ("BREAKING_IN", Surface.WINDOW, "at the window"),
-        ("RETREAT", None, "retreating"),
-        ("GONE", None, "gone"),
-        ("INSIDE", None, "inside"),
+        ("ASLEEP", "distant"),
+        ("STIRRING", "distant"),
+        ("PROWLING", "roaming"),
+        ("RETREAT", "retreating"),
+        ("GONE", "gone"),
     ],
 )
-def test_neighbor_observable(
-    state: str, forced: Surface | None, label: str
-) -> None:
-    world = world_with(forced_surface=forced)
-    assert neighbor_observable(state, world) == label
+def test_neighbor_observable(state: str, label: str) -> None:
+    assert neighbor_observable(state, initial_world()) == label
 
 
 def test_neighbor_observable_rejects_deciding() -> None:
@@ -789,9 +1022,11 @@ def test_previous_world_snapshot_is_unchanged() -> None:
     before = engine.world
     result = engine.submit("wait")
     assert result.world is not before
-    assert before.turn == 0
+    assert before.minutes_remaining == START_MINUTES
     assert before.neighbor_room is None
-    assert engine.world.turn == 1
+    assert engine.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
 
 
 def test_rejected_action_returns_the_same_world() -> None:

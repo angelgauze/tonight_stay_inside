@@ -22,8 +22,26 @@ def write(tmp_path: Path, name: str, text: str) -> Path:
 def test_shipped_machine_is_valid() -> None:
     machine = load_default()
     assert machine.start == "ASLEEP"
-    assert machine.terminal == {"GONE", "INSIDE"}
+    assert machine.terminal == {"GONE"}
+    assert len(machine.states) == 6
+    assert len(machine.events) == 8
+    assert len(machine.delta) == 48
     assert len(machine.delta) == len(machine.states) * len(machine.events)
+
+
+def test_shipped_machine_has_no_break_in_states() -> None:
+    machine = load_default()
+    for removed in ("PROBING_DOOR", "PROBING_WINDOW", "BREAKING_IN", "INSIDE"):
+        assert removed not in machine.states
+    for removed in (
+        "PLAYER_HIDE",
+        "PLAYER_BARRICADE",
+        "PLAYER_LOCK",
+        "SURFACE_OPEN",
+        "SURFACE_SECURED",
+        "SURFACE_BARRICADED",
+    ):
+        assert removed not in machine.events
 
 
 def test_shipped_delta_is_total() -> None:
@@ -38,7 +56,10 @@ def test_step_follows_the_table() -> None:
     assert machine.step("ASLEEP", "TURN_END") == "STIRRING"
     assert machine.step("STIRRING", "TURN_END") == "PROWLING"
     assert machine.step("PROWLING", "TURN_END") == "DECIDING"
-    assert machine.step("PROWLING", "PLAYER_NOISE") == "PROBING_DOOR"
+    assert machine.step("PROWLING", "PLAYER_NOISE") == "PROWLING"
+    assert machine.step("DECIDING", "ROLL_6") == "RETREAT"
+    assert machine.step("RETREAT", "PLAYER_NOISE") == "PROWLING"
+    assert machine.step("RETREAT", "TURN_END") == "GONE"
 
 
 def test_deciding_is_the_only_roll_receiver() -> None:

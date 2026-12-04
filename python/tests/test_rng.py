@@ -60,5 +60,11 @@ def test_d6_covers_one_to_six() -> None:
     assert seen == {1, 2, 3, 4, 5, 6}
 
 
+def test_d20_covers_one_to_twenty() -> None:
+    rng = Rng(99)
+    seen = {rng.d20() for _ in range(5000)}
+    assert seen == set(range(1, 21))
+
+
 def test_seed_is_masked_to_64_bits() -> None:
     assert Rng(MASK64 + 1).next_u64() == Rng(0).next_u64()

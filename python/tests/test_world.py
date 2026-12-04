@@ -1,7 +1,7 @@
 """Tests for the immutable world-state model.
 
-Phase 3 stores facts only. These tests assert the initial Slice 1 state, the
-derived objective view, and the validation that keeps impossible states out.
+These tests assert the initial state, the derived objective view, the Phase 5
+time and encounter fields, and the validation that keeps impossible states out.
 """
 
 from __future__ import annotations
@@ -15,6 +15,8 @@ from tsi.world import (
     COMMON_ROOMS,
     ROOM_EXITS,
     ROOM_ITEMS,
+    START_MINUTES,
+    Encounter,
     Item,
     LadderState,
     Objective,
@@ -41,7 +43,7 @@ def test_room_items_mapping_is_complete_and_immutable() -> None:
         ROOM_ITEMS[Room.APARTMENT] = frozenset()  # type: ignore[index]
 
 
-def test_initial_world_matches_slice_1() -> None:
+def test_initial_world_matches_the_starting_state() -> None:
     world = initial_world()
     assert world.player_room is Room.APARTMENT
     assert world.neighbor_room is None
@@ -55,10 +57,10 @@ def test_initial_world_matches_slice_1() -> None:
         isinstance(items, frozenset) for items in world.room_items.values()
     )
     assert world.barricade_resources == 1
-    assert world.turn == 0
+    assert world.minutes_remaining == START_MINUTES
     assert world.recruitment == Recruitment()
     assert world.outcome is Outcome.PLAYING
-    assert world.forced_surface is None
+    assert world.encounter is None
 
 
 def test_initial_room_items_match_approved_configuration() -> None:
@@ -232,12 +234,6 @@ def test_neighbor_room_accepts_outside_and_every_room(room: Room | None) -> None
     assert world.neighbor_room is room
 
 
-def test_forced_surface_defaults_to_none_and_accepts_a_surface() -> None:
-    assert initial_world().forced_surface is None
-    world = replace(initial_world(), forced_surface=Surface.WINDOW)
-    assert world.forced_surface is Surface.WINDOW
-
-
 @pytest.mark.parametrize("state", list(SurfaceState))
 def test_surfaces_accept_every_state(state: SurfaceState) -> None:
     world = replace(initial_world(), door=state)
@@ -249,10 +245,14 @@ def test_barricade_resources_accept_zero_and_two() -> None:
     assert replace(initial_world(), barricade_resources=2).barricade_resources == 2
 
 
-@pytest.mark.parametrize("turn", [-1, -100])
-def test_world_rejects_negative_turn(turn: int) -> None:
+@pytest.mark.parametrize("minutes", [-1, -100, START_MINUTES + 1])
+def test_world_rejects_out_of_range_minutes(minutes: int) -> None:
     with pytest.raises(ValueError):
-        replace(initial_world(), turn=turn)
+        replace(initial_world(), minutes_remaining=minutes)
+
+
+def test_world_accepts_zero_minutes() -> None:
+    assert replace(initial_world(), minutes_remaining=0).minutes_remaining == 0
 
 
 @pytest.mark.parametrize("resources", [-1, -100])
@@ -269,13 +269,71 @@ def test_world_rejects_mutable_inventory() -> None:
 def test_world_is_frozen() -> None:
     world = initial_world()
     with pytest.raises(FrozenInstanceError):
-        world.turn = 1  # type: ignore[misc]
+        world.minutes_remaining = 1  # type: ignore[misc]
     with pytest.raises(FrozenInstanceError):
         world.inventory = frozenset()  # type: ignore[misc]
 
 
 def test_world_type_is_importable() -> None:
     assert isinstance(initial_world(), World)
+
+
+# --- encounters -------------------------------------------------------------
+
+
+def test_encounter_accepts_an_adjacent_common_room() -> None:
+    encounter = Encounter(room=Room.LAUNDRY, origin=Room.APARTMENT)
+    assert encounter.room is Room.LAUNDRY
+    assert encounter.origin is Room.APARTMENT
+
+
+def test_encounter_rejects_the_apartment() -> None:
+    with pytest.raises(ValueError):
+        Encounter(room=Room.APARTMENT, origin=Room.LAUNDRY)
+
+
+def test_encounter_rejects_the_same_origin() -> None:
+    with pytest.raises(ValueError):
+        Encounter(room=Room.LAUNDRY, origin=Room.LAUNDRY)
+
+
+def test_encounter_rejects_a_non_adjacent_origin() -> None:
+    with pytest.raises(ValueError):
+        Encounter(room=Room.JANITOR, origin=Room.LAUNDRY)
+
+
+def test_world_requires_the_player_in_the_encounter_room() -> None:
+    with pytest.raises(ValueError):
+        replace(
+            initial_world(),
+            player_room=Room.APARTMENT,
+            neighbor_room=Room.LAUNDRY,
+            encounter=Encounter(room=Room.LAUNDRY, origin=Room.APARTMENT),
+        )
+
+
+def test_world_requires_the_neighbor_in_the_encounter_room() -> None:
+    with pytest.raises(ValueError):
+        replace(
+            initial_world(),
+            player_room=Room.LAUNDRY,
+            neighbor_room=Room.ROOF,
+            encounter=Encounter(room=Room.LAUNDRY, origin=Room.APARTMENT),
+        )
+
+
+def test_world_accepts_a_consistent_encounter() -> None:
+    world = replace(
+        initial_world(),
+        player_room=Room.LAUNDRY,
+        neighbor_room=Room.LAUNDRY,
+        encounter=Encounter(room=Room.LAUNDRY, origin=Room.APARTMENT),
+    )
+    assert world.encounter is not None
+    assert world.encounter.room is Room.LAUNDRY
+
+
+# --- room graph -------------------------------------------------------------
 
 
 def test_room_exits_cover_every_room_without_self_loops() -> None:

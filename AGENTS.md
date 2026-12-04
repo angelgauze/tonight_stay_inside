@@ -19,7 +19,7 @@ This entity is the Bad Neighbor. There is one autonomous NPC in the game, and th
 - The player secures their apartment by performing actions/items that improve an invisible **security rating**.
 - The player needs a security rating of at least **3** to be able to win when time runs out.
 - Actions cost time. When the timer expires, the ending sequence checks completed security tasks; if enough were completed, police arrive and eliminate the entity.
-- Time is measured in turns. One valid time-consuming action advances one turn; informational commands and invalid or impossible actions do not.
+- Time is measured in **minutes**: the run starts with 90, an exploration action costs 3, and an encounter round costs 1. Informational commands and invalid or impossible actions cost nothing. The countdown is the only game-over trigger.
 
 ## Building map
 
@@ -51,9 +51,13 @@ Completing tasks raises the apartment's security. The player needs at least 3 co
 4. **Build a weapon** - Combine a mop, kitchen knife, and duct tape to create a spear.
 5. **Recruit the neighbor** - Win an engagement with the bad neighbor, then talk them down five times with the `talk` command.
 
+Phase 5 implements tasks 1–3. Task 4 (crafting) and task 5 (recruitment) are
+specified but dormant: the spear and `talk` remain reserved, and the reachable
+maximum security rating is 4.
+
 ## Bad Neighbor NPC
 
-The bad neighbor is an autonomous NPC modeled with a finite state machine. The automaton owns high-level behavior only: room position, inventory, surfaces, turns, engagement, and recruitment are game-engine state, and reach the automaton only as emitted events. Do not add states or events for engagement or recruitment.
+The bad neighbor is an autonomous NPC modeled with a finite state machine. The automaton owns high-level behavior only: room position, inventory, engagement, and recruitment are game-engine state, and reach the automaton only as emitted events. Do not add states or events for engagement or recruitment.
 
 - The neighbor moves randomly from room to room.
 - On the map, represent the neighbor as `0^0` when visible.
@@ -63,22 +67,25 @@ The bad neighbor is an autonomous NPC modeled with a finite state machine. The a
   - **engage** - Roll 1d20. The player needs at least **10** to win the engagement and force the neighbor out of the room.
 - Engagement roll can be modified by items (for example, mop or spear): `roll + highest item bonus = final result`.
 - Losing an engagement costs time and prevents the player from completing their intended room action.
+- The entity is narrative only. It has no controller and never breaks in; the Neighbor only roams the common rooms. The countdown ends the run, not the Neighbor.
 
 ## Player commands
 
 The player interacts through typed prompt commands:
 
-| Command | Syntax | Turn |
+| Command | Syntax | Time |
 |---|---|---|
 | `help` | `help` | no |
 | `look` | `look` | no |
-| `take` | `take <item>` | yes |
-| `go` | `go <room>` | yes |
+| `take` | `take <item>` | 3 min |
+| `go` | `go <room>` | 3 min |
 | `inventory` | `inventory` | no |
-| `use` | `use <item> on <target>` | yes |
+| `use` | `use <item> on <target>` | 3 min |
 | `status` | `status` | no |
-| `wait` | `wait` | yes |
-| `talk` | `talk` | yes |
+| `wait` | `wait` | 3 min |
+| `talk` | `talk` | no (dormant) |
+| `engage` | `engage` | 1 min (encounter only) |
+| `flee` | `flee <room>` | 2–3 min (encounter only) |
 | `quit` | `quit` | no |
 
 Command parsing and output should be consistent and testable. The authoritative grammar, slot vocabularies, and error messages are in `docs/spec/commands.md`; the turn pipeline and event mapping are in `docs/spec/turn-order.md`. As new commands/actions are added, document their syntax and effects in specs.

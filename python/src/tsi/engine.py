@@ -1,13 +1,12 @@
-"""Game engine: command dispatch, turn pipeline, and Neighbor movement.
+"""Game engine: command dispatch, turn pipeline, encounters, and endings.
 
 The engine is the only mutable session object. It owns the current immutable
 ``World`` snapshot, the Neighbor DFA state, and the PRNG. It returns structured
 ``EngineResult`` values rather than text, so rendering stays in a later module.
 
-Phase 4 scope: dispatch, action validation, the three canonical ``use``
-effects, the turn pipeline, surface events, deterministic room movement, and
-terminal gating. Encounters, crafting, recruitment, and the ending policy are
-deliberately out of scope. See ``docs/spec/turn-order.md``.
+Phase 5 scope: exploration actions, occupied-room encounters, d20 checks with
+equipment bonuses, the 90-minute countdown, and the ending policy. Recruitment
+is dormant. See ``docs/spec/turn-order.md`` and ``docs/spec/commands.md``.
 """
 
 from __future__ import annotations
@@ -28,18 +27,24 @@ from tsi.fsm import Machine, load_default as load_machine
 from tsi.rng import Rng
 from tsi.world import (
     COMMON_ROOMS,
+    ENCOUNTER_MINUTES,
+    ENGAGE_TARGET,
+    EXPLORATION_MINUTES,
+    ITEM_BONUS,
     ROOM_EXITS,
+    VICTORY_RATING,
+    Encounter,
     Item,
     LadderState,
+    Outcome,
     Room,
-    Surface,
     SurfaceState,
     World,
     initial_world,
 )
 
 ResultKind = Literal["empty", "rejected", "info", "quit", "turn", "terminal"]
-DrawKind = Literal["d6", "room"]
+DrawKind = Literal["d6", "room", "d20", "flee", "loss"]
 
 TERMINAL_MESSAGE = "error: the game is over"
 
@@ -57,7 +62,7 @@ class EngineResult:
     """The outcome of one ``Engine.submit`` call.
 
     ``terminal`` mirrors the Neighbor DFA, not the game's victory/defeat
-    verdict. ``World.outcome`` stays ``PLAYING`` throughout Phase 4.
+    verdict. ``World.outcome`` carries the verdict once the countdown expires.
     """
 
     kind: ResultKind
@@ -72,59 +77,42 @@ class EngineResult:
 
 @dataclass(frozen=True)
 class _Action:
-    """A validated action: the next world snapshot and the player symbol."""
+    """A validated action: the next world snapshot and its DFA effects.
+
+    ``suppress_dfa`` marks encounter and encounter-trigger turns. Those turns
+    cost time but do not feed the Neighbor automaton and draw no d6 or room.
+    """
 
     world: World
     symbol: str | None
+    suppress_dfa: bool = False
+    draws: tuple[Draw, ...] = ()
 
 
-def probe_surface(dfa_state: str, world: World) -> Surface | None:
-    """Return the surface a probe state is testing, or ``None``.
+def _spend(minutes: int, cost: int) -> int:
+    """Subtract *cost*, clamping the countdown at zero."""
 
-    ``BREAKING_IN`` uses ``world.forced_surface``; a missing record is an engine
-    invariant violation, not a recoverable game state.
-    """
-
-    if dfa_state == "PROBING_DOOR":
-        return Surface.DOOR
-    if dfa_state == "PROBING_WINDOW":
-        return Surface.WINDOW
-    if dfa_state == "BREAKING_IN":
-        if world.forced_surface is None:
-            raise ValueError("BREAKING_IN requires forced_surface")
-        return world.forced_surface
-    return None
+    return max(0, minutes - cost)
 
 
-def surface_state(world: World, surface: Surface) -> SurfaceState:
-    """Return the current condition of *surface*."""
-
-    return world.door if surface is Surface.DOOR else world.window
-
-
-def surface_event(state: SurfaceState) -> str:
-    """Map a surface condition to its DFA symbol."""
-
-    if state is SurfaceState.OPEN:
-        return "SURFACE_OPEN"
-    if state is SurfaceState.SECURED:
-        return "SURFACE_SECURED"
-    return "SURFACE_BARRICADED"
-
-
-def neighbor_room_candidates(current: Room | None) -> tuple[Room, ...]:
+def neighbor_room_candidates(
+    current: Room | None, player_room: Room
+) -> tuple[Room, ...]:
     """Return the common rooms the Neighbor may move to from *current*.
 
     ``None`` (outside) and an inconsistent ``APARTMENT`` both yield every
     common room. Otherwise only adjacent common rooms are returned, always in
-    canonical ``COMMON_ROOMS`` order.
+    canonical ``COMMON_ROOMS`` order. The player's room is always excluded so
+    encounters stay player-initiated.
     """
 
     if current is None or current is Room.APARTMENT:
-        return COMMON_ROOMS
-    return tuple(
-        room for room in COMMON_ROOMS if room in ROOM_EXITS[current]
-    )
+        pool = COMMON_ROOMS
+    else:
+        pool = tuple(
+            room for room in COMMON_ROOMS if room in ROOM_EXITS[current]
+        )
+    return tuple(room for room in pool if room is not player_room)
 
 
 def neighbor_observable(dfa_state: str, world: World) -> str:
@@ -134,19 +122,10 @@ def neighbor_observable(dfa_state: str, world: World) -> str:
         return "distant"
     if dfa_state == "PROWLING":
         return "roaming"
-    if dfa_state == "PROBING_DOOR":
-        return "at the door"
-    if dfa_state == "PROBING_WINDOW":
-        return "at the window"
-    if dfa_state == "BREAKING_IN":
-        surface = probe_surface(dfa_state, world)
-        return "at the door" if surface is Surface.DOOR else "at the window"
     if dfa_state == "RETREAT":
         return "retreating"
     if dfa_state == "GONE":
         return "gone"
-    if dfa_state == "INSIDE":
-        return "inside"
     if dfa_state == "DECIDING":
         raise ValueError("DECIDING is transient and has no observable state")
     raise ValueError(f"unknown DFA state {dfa_state!r}")
@@ -208,7 +187,15 @@ class Engine:
 
     @property
     def terminal(self) -> bool:
+        """True when the Neighbor DFA is in a terminal state (``GONE``)."""
+
         return self._machine.is_terminal(self._dfa_state)
+
+    @property
+    def game_over(self) -> bool:
+        """True once the ending policy has set a victory or defeat."""
+
+        return self._world.outcome is not Outcome.PLAYING
 
     @property
     def draw_count(self) -> int:
@@ -220,7 +207,7 @@ class Engine:
         """Parse and apply one input line.
 
         Empty lines, syntax errors, informational commands, and ``quit`` never
-        consume a turn. Gameplay commands are gated once the DFA is terminal.
+        consume time. Gameplay commands are gated once the countdown expires.
         """
 
         parsed = parse(line, self._grammar)
@@ -232,7 +219,7 @@ class Engine:
             return self._result("quit")
         if parsed.kind == "info":
             return self._result("info", info=parsed.name)
-        if self.terminal:
+        if self.game_over:
             return self._result("terminal", message=TERMINAL_MESSAGE)
         return self._apply(parsed)
 
@@ -262,76 +249,72 @@ class Engine:
             return self._result("rejected", message=resolved)
 
         world = resolved.world
-        state = self._dfa_state
         emitted: list[str] = []
-        draws: list[Draw] = []
+        draws: list[Draw] = list(resolved.draws)
+        state = self._dfa_state
 
-        if resolved.symbol is not None:
-            state, world = self._feed(
-                state, world, resolved.symbol, None, emitted
-            )
+        if not resolved.suppress_dfa:
+            if resolved.symbol is not None:
+                state = self._feed(state, resolved.symbol, emitted)
+            state = self._feed(state, "TURN_END", emitted)
 
-        surface = probe_surface(state, world)
-        if surface is None:
-            state, world = self._feed(
-                state, world, "TURN_END", None, emitted
-            )
-        else:
-            event = surface_event(surface_state(world, surface))
-            state, world = self._feed(state, world, event, surface, emitted)
+            while state == "DECIDING":
+                die = self._rng.d6()
+                self._draw_count += 1
+                draws.append(Draw("d6", die))
+                state = self._feed(state, f"ROLL_{die}", emitted)
 
-        while state == "DECIDING":
-            die = self._rng.d6()
-            self._draw_count += 1
-            draws.append(Draw("d6", die))
-            state, world = self._feed(
-                state, world, f"ROLL_{die}", None, emitted
-            )
+            if state == "PROWLING":
+                candidates = neighbor_room_candidates(
+                    world.neighbor_room, world.player_room
+                )
+                index = self._rng.below(len(candidates))
+                self._draw_count += 1
+                draws.append(Draw("room", index))
+                world = replace(world, neighbor_room=candidates[index])
+            else:
+                world = replace(world, neighbor_room=None)
 
-        if state == "PROWLING":
-            candidates = neighbor_room_candidates(world.neighbor_room)
-            index = self._rng.below(len(candidates))
-            self._draw_count += 1
-            draws.append(Draw("room", index))
-            world = replace(world, neighbor_room=candidates[index])
-        elif state == "INSIDE":
-            world = replace(world, neighbor_room=Room.APARTMENT)
-        else:
-            world = replace(world, neighbor_room=None)
-
+        world = self._settle(world)
         self._world = world
         self._dfa_state = state
-        return self._result("turn", emitted=tuple(emitted), draws=tuple(draws))
+        return self._result(
+            "turn", emitted=tuple(emitted), draws=tuple(draws)
+        )
 
-    def _feed(
-        self,
-        state: str,
-        world: World,
-        symbol: str,
-        surface: Surface | None,
-        emitted: list[str],
-    ) -> tuple[str, World]:
-        """Feed one symbol and maintain ``forced_surface`` on entry/exit."""
+    def _feed(self, state: str, symbol: str, emitted: list[str]) -> str:
+        """Feed one symbol to the DFA and record it."""
 
-        before = state
-        after = self._machine.step(before, symbol)
         emitted.append(symbol)
+        return self._machine.step(state, symbol)
 
-        if after == "BREAKING_IN" and before != "BREAKING_IN":
-            if surface is None:
-                raise RuntimeError(
-                    "entered BREAKING_IN without a tested surface"
-                )
-            world = replace(world, forced_surface=surface)
-        elif before == "BREAKING_IN" and after != "BREAKING_IN":
-            world = replace(world, forced_surface=None)
+    def _settle(self, world: World) -> World:
+        """Apply the ending policy when the countdown reaches zero."""
 
-        return after, world
+        if world.outcome is not Outcome.PLAYING:
+            return world
+        if world.minutes_remaining > 0:
+            return world
+        outcome = (
+            Outcome.VICTORY
+            if world.security_rating >= VICTORY_RATING
+            else Outcome.DEFEAT
+        )
+        return replace(world, outcome=outcome)
 
     def _resolve(self, command: Command) -> _Action | str:
+        if self._world.encounter is not None:
+            return self._resolve_encounter(command)
+
         if command.name == "wait":
             return _Action(
-                replace(self._world, turn=self._world.turn + 1), None
+                replace(
+                    self._world,
+                    minutes_remaining=_spend(
+                        self._world.minutes_remaining, EXPLORATION_MINUTES
+                    ),
+                ),
+                None,
             )
         if command.name == "go":
             return self._do_go(command)
@@ -341,7 +324,20 @@ class Engine:
             return self._do_use(command)
         if command.name == "talk":
             return self._do_talk()
+        if command.name == "engage":
+            return "error: there is no one to engage"
+        if command.name == "flee":
+            return "error: there is nothing to flee from"
         raise AssertionError(f"unhandled command {command.name!r}")
+
+    def _resolve_encounter(self, command: Command) -> _Action | str:
+        if command.name == "engage":
+            return self._do_engage()
+        if command.name == "flee":
+            return self._do_flee(command)
+        if command.name == "talk":
+            return "error: you cannot talk right now"
+        return "error: deal with the neighbor first"
 
     def _do_go(self, command: Command) -> _Action | str:
         room = Room(_require_arg(command, "room"))
@@ -352,8 +348,22 @@ class Engine:
             world.player_room is Room.APARTMENT or room is Room.APARTMENT
         ):
             return "error: the door is blocked"
+
+        minutes = _spend(world.minutes_remaining, EXPLORATION_MINUTES)
+        if self._dfa_state == "PROWLING" and world.neighbor_room is room:
+            encounter = Encounter(room=room, origin=world.player_room)
+            return _Action(
+                replace(
+                    world,
+                    player_room=room,
+                    encounter=encounter,
+                    minutes_remaining=minutes,
+                ),
+                None,
+                suppress_dfa=True,
+            )
         return _Action(
-            replace(world, player_room=room, turn=world.turn + 1),
+            replace(world, player_room=room, minutes_remaining=minutes),
             "PLAYER_NOISE",
         )
 
@@ -376,7 +386,9 @@ class Engine:
                 room_items=room_items,
                 inventory=world.inventory | {item},
                 barricade_resources=resources,
-                turn=world.turn + 1,
+                minutes_remaining=_spend(
+                    world.minutes_remaining, EXPLORATION_MINUTES
+                ),
             ),
             "PLAYER_NOISE",
         )
@@ -421,9 +433,11 @@ class Engine:
                 inventory=inventory,
                 room_items=room_items,
                 barricade_resources=world.barricade_resources - 1,
-                turn=world.turn + 1,
+                minutes_remaining=_spend(
+                    world.minutes_remaining, EXPLORATION_MINUTES
+                ),
             ),
-            "PLAYER_BARRICADE",
+            "PLAYER_NOISE",
         )
 
     def _use_panels(self) -> _Action | str:
@@ -442,9 +456,11 @@ class Engine:
                 window=SurfaceState.BARRICADED,
                 inventory=world.inventory - {Item.PANELS},
                 barricade_resources=world.barricade_resources - 1,
-                turn=world.turn + 1,
+                minutes_remaining=_spend(
+                    world.minutes_remaining, EXPLORATION_MINUTES
+                ),
             ),
-            "PLAYER_BARRICADE",
+            "PLAYER_NOISE",
         )
 
     def _use_screwdriver(self) -> _Action | str:
@@ -456,7 +472,13 @@ class Engine:
         if Item.SCREWDRIVER not in world.inventory:
             return "error: you do not have the screwdriver"
         return _Action(
-            replace(world, ladder=LadderState.BROKEN, turn=world.turn + 1),
+            replace(
+                world,
+                ladder=LadderState.BROKEN,
+                minutes_remaining=_spend(
+                    world.minutes_remaining, EXPLORATION_MINUTES
+                ),
+            ),
             "PLAYER_NOISE",
         )
 
@@ -468,3 +490,82 @@ class Engine:
         ):
             return "error: you cannot talk right now"
         return "error: there is no one to talk to"
+
+    def _do_engage(self) -> _Action | str:
+        world = self._world
+        encounter = world.encounter
+        assert encounter is not None
+
+        roll = self._rng.d20()
+        self._draw_count += 1
+        draws = [Draw("d20", roll)]
+        total = roll + self._item_bonus(world)
+
+        if total >= ENGAGE_TARGET:
+            return _Action(
+                replace(
+                    world,
+                    encounter=None,
+                    neighbor_room=None,
+                    minutes_remaining=_spend(
+                        world.minutes_remaining, ENCOUNTER_MINUTES
+                    ),
+                ),
+                None,
+                suppress_dfa=True,
+                draws=tuple(draws),
+            )
+
+        loss = self._rng.below(3) + 8
+        self._draw_count += 1
+        draws.append(Draw("loss", loss))
+        return _Action(
+            replace(
+                world,
+                encounter=None,
+                player_room=encounter.origin,
+                neighbor_room=encounter.room,
+                minutes_remaining=_spend(world.minutes_remaining, loss),
+            ),
+            None,
+            suppress_dfa=True,
+            draws=tuple(draws),
+        )
+
+    def _do_flee(self, command: Command) -> _Action | str:
+        room = Room(_require_arg(command, "room"))
+        world = self._world
+        encounter = world.encounter
+        assert encounter is not None
+
+        if room is encounter.room or room not in ROOM_EXITS[encounter.room]:
+            return "error: there is no exit that way"
+        if world.door is SurfaceState.BARRICADED and room is Room.APARTMENT:
+            return "error: the door is blocked"
+
+        cost = self._rng.below(2) + 2
+        self._draw_count += 1
+        return _Action(
+            replace(
+                world,
+                encounter=None,
+                player_room=room,
+                neighbor_room=encounter.room,
+                minutes_remaining=_spend(world.minutes_remaining, cost),
+            ),
+            None,
+            suppress_dfa=True,
+            draws=(Draw("flee", cost),),
+        )
+
+    def _item_bonus(self, world: World) -> int:
+        """Return the highest applicable item bonus, or zero."""
+
+        return max(
+            (
+                value
+                for item, value in ITEM_BONUS.items()
+                if item in world.inventory
+            ),
+            default=0,
+        )

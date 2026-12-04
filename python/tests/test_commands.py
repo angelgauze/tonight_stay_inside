@@ -89,6 +89,8 @@ def test_shipped_grammar_has_all_commands() -> None:
         "status",
         "wait",
         "talk",
+        "engage",
+        "flee",
         "quit",
     ]
 
@@ -156,10 +158,12 @@ def test_uppercase_vocabulary_word_is_rejected(tmp_path: Path) -> None:
         ("status", "status", (), False, "info"),
         ("wait", "wait", (), True, "action"),
         ("talk", "talk", (), True, "action"),
+        ("engage", "engage", (), True, "action"),
+        ("flee laundry", "flee", (("room", "laundry"),), True, "action"),
         ("quit", "quit", (), False, "quit"),
     ],
 )
-def test_all_ten_commands_parse(
+def test_all_twelve_commands_parse(
     line: str,
     name: str,
     args: tuple[tuple[str, str], ...],
@@ -231,6 +235,7 @@ def test_unknown_commands(line: str, message: str) -> None:
     [
         ("take", "error: take needs an item"),
         ("go", "error: go needs a room"),
+        ("flee", "error: flee needs a room"),
         ("use", "error: use needs an item"),
         ("use mop", "error: use needs 'on'"),
         ("use mop on", "error: use needs a target"),
@@ -248,6 +253,7 @@ def test_incomplete_commands(line: str, message: str) -> None:
     [
         ("take pizza", "error: 'pizza' is not a valid item"),
         ("go basement", "error: 'basement' is not a valid room"),
+        ("flee basement", "error: 'basement' is not a valid room"),
         ("use mop on neighbor", "error: 'neighbor' is not a valid target"),
         ("take 5", "error: '5' is not a valid item"),
         ("TAKE Pizza", "error: 'Pizza' is not a valid item"),
