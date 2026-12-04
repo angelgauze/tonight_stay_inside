@@ -55,6 +55,30 @@ class LexError(Exception):
         super().__init__(f"unexpected character {char!r} at column {column}")
 
 
+# Multi-word item aliases that the player may type with spaces. The lexer
+# splits on whitespace, so collapse them to their canonical hyphenated form
+# before tokenization. Commands are case-insensitive, so matching is done on
+# the lowered line while the canonical (lowercase) form is substituted in.
+_ITEM_ALIASES = (("duct tape", "duct-tape"),)
+
+
+def _collapse_aliases(line: str) -> str:
+    """Replace space-separated item aliases with their canonical form."""
+
+    lowered = line.lower()
+    result = line
+    for phrase, canonical in _ITEM_ALIASES:
+        start = 0
+        while True:
+            pos = lowered.find(phrase, start)
+            if pos == -1:
+                break
+            result = result[:pos] + canonical + result[pos + len(phrase) :]
+            lowered = result.lower()
+            start = pos + len(canonical)
+    return result
+
+
 def tokenize(line: str) -> tuple[Token, ...]:
     """Run the character-level DFA with maximal munch.
 
@@ -296,7 +320,7 @@ def parse(line: str, grammar: Grammar) -> Command | ParseError | EmptyLine:
     """
 
     try:
-        tokens = tokenize(line)
+        tokens = tokenize(_collapse_aliases(line))
     except LexError as exc:
         return ParseError(
             "unknown_character",

@@ -564,6 +564,30 @@ def test_taking_an_absent_item_is_rejected() -> None:
     assert engine.world.minutes_remaining == START_MINUTES
 
 
+def test_take_duct_tape_spaced_alias_picks_up_item() -> None:
+    engine = make_engine(world=world_with(player_room=Room.JANITOR))
+    result = engine.submit("take duct tape")
+    assert result.kind == "turn"
+    assert result.effect is not None
+    assert result.effect.kind == "took"
+    assert engine.world.inventory == frozenset({Item.DUCT_TAPE})
+    assert Item.DUCT_TAPE not in engine.world.room_items[Room.JANITOR]
+
+
+def test_take_duct_tape_allows_spear_crafting() -> None:
+    engine = make_engine(
+        world=carrying(
+            Item.MOP, Item.KNIFE, player_room=Room.JANITOR
+        )
+    )
+    engine.submit("take duct tape")
+    result = engine.submit("craft spear")
+    assert result.kind == "turn"
+    assert result.effect is not None
+    assert result.effect.kind == "crafted_spear"
+    assert engine.world.inventory == frozenset({Item.SPEAR})
+
+
 def test_taking_the_same_item_twice_is_rejected() -> None:
     engine = make_engine(world=world_with(player_room=Room.RECEPTION))
     engine.submit("take mop")

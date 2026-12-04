@@ -70,6 +70,9 @@ has a fixed vocabulary, also in that file:
 @craftable  spear
 ```
 
+Note: `duct tape` (with a space) is accepted as an alias for `duct-tape`; the
+parser normalizes it before tokenization so it matches the `item` vocabulary.
+
 `@target` is the union the `use` command can address: the two surfaces and the
 roof ladder. The Neighbor is not a `use` target. `@surface` is reserved for
 future surface actions. `@craftable` is the set of recipes `craft` accepts.

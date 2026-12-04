@@ -211,6 +211,17 @@ def test_command_arg_lookup() -> None:
     assert result.arg("room") is None
 
 
+@pytest.mark.parametrize(
+    "line",
+    ["take duct tape", "take duct-tape", "take DUCT TAPE", "take Duct Tape"],
+)
+def test_duct_tape_accepts_spaced_alias(line: str) -> None:
+    result = parse(line, GRAMMAR)
+    assert isinstance(result, Command)
+    assert result.name == "take"
+    assert result.arg("item") == "duct-tape"
+
+
 @pytest.mark.parametrize("line", ["", "   ", "\t  "])
 def test_empty_lines_are_not_errors(line: str) -> None:
     assert parse(line, GRAMMAR) is EMPTY
