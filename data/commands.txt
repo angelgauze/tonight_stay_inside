@@ -1,0 +1,19 @@
+# Command grammar for Tonight, Stay Inside.
+# Each line is a fixed keyword/slot sequence; slots are written <type>.
+# Matching is case-insensitive, but these declarations are canonical lowercase.
+help
+look
+take <item>
+go <room>
+inventory
+use <item> on <target>
+status
+wait
+talk
+quit
+
+# Slot vocabularies. @surface is reserved for future surface actions.
+@surface door window
+@item couch panels mop knife duct-tape screwdriver spear
+@room apartment laundry roof reception janitor
+@target door window ladder

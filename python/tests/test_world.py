@@ -1,0 +1,276 @@
+"""Tests for the immutable world-state model.
+
+Phase 3 stores facts only. These tests assert the initial Slice 1 state, the
+derived objective view, and the validation that keeps impossible states out.
+"""
+
+from __future__ import annotations
+
+from dataclasses import FrozenInstanceError, replace
+
+import pytest
+
+from tsi.commands import load_default
+from tsi.world import (
+    ROOM_ITEMS,
+    Item,
+    LadderState,
+    Objective,
+    Outcome,
+    Recruitment,
+    Room,
+    Surface,
+    SurfaceState,
+    World,
+    initial_world,
+)
+
+
+def test_room_items_mapping_is_complete_and_immutable() -> None:
+    assert dict(ROOM_ITEMS) == {
+        Room.APARTMENT: frozenset({Item.COUCH}),
+        Room.LAUNDRY: frozenset({Item.PANELS}),
+        Room.ROOF: frozenset({Item.SCREWDRIVER}),
+        Room.RECEPTION: frozenset({Item.MOP}),
+        Room.JANITOR: frozenset({Item.KNIFE, Item.DUCT_TAPE}),
+    }
+    assert all(isinstance(items, frozenset) for items in ROOM_ITEMS.values())
+    with pytest.raises(TypeError):
+        ROOM_ITEMS[Room.APARTMENT] = frozenset()  # type: ignore[index]
+
+
+def test_initial_world_matches_slice_1() -> None:
+    world = initial_world()
+    assert world.player_room is Room.APARTMENT
+    assert world.neighbor_room is None
+    assert world.door is SurfaceState.OPEN
+    assert world.window is SurfaceState.SECURED
+    assert world.ladder is LadderState.INTACT
+    assert world.inventory == frozenset()
+    assert isinstance(world.inventory, frozenset)
+    assert dict(world.room_items) == dict(ROOM_ITEMS)
+    assert all(
+        isinstance(items, frozenset) for items in world.room_items.values()
+    )
+    assert world.barricade_resources == 1
+    assert world.turn == 0
+    assert world.recruitment == Recruitment()
+    assert world.outcome is Outcome.PLAYING
+    assert world.forced_surface is None
+
+
+def test_initial_room_items_match_approved_configuration() -> None:
+    assert dict(initial_world().room_items) == dict(ROOM_ITEMS)
+
+
+def test_world_room_items_are_immutable() -> None:
+    world = initial_world()
+    with pytest.raises(TypeError):
+        world.room_items[Room.APARTMENT] = frozenset()  # type: ignore[index]
+    with pytest.raises(AttributeError):
+        world.room_items[Room.APARTMENT].add(Item.MOP)
+
+
+def test_room_items_are_copied_from_mutable_input() -> None:
+    source = {room: frozenset(items) for room, items in ROOM_ITEMS.items()}
+    world = replace(initial_world(), room_items=source)
+    source[Room.APARTMENT] = frozenset()
+    assert world.room_items[Room.APARTMENT] == frozenset({Item.COUCH})
+
+
+def test_item_can_move_from_a_room_to_inventory() -> None:
+    before = initial_world()
+    room_items = dict(before.room_items)
+    room_items[Room.RECEPTION] = room_items[Room.RECEPTION] - {Item.MOP}
+    after = replace(
+        before,
+        room_items=room_items,
+        inventory=before.inventory | {Item.MOP},
+    )
+    assert Item.MOP not in after.room_items[Room.RECEPTION]
+    assert Item.MOP in after.inventory
+
+
+def test_original_world_is_unchanged_after_moving_an_item() -> None:
+    before = initial_world()
+    room_items = dict(before.room_items)
+    room_items[Room.RECEPTION] = room_items[Room.RECEPTION] - {Item.MOP}
+    after = replace(
+        before,
+        room_items=room_items,
+        inventory=before.inventory | {Item.MOP},
+    )
+    assert Item.MOP in before.room_items[Room.RECEPTION]
+    assert Item.MOP not in before.inventory
+    assert before != after
+
+
+def test_world_rejects_an_item_both_carried_and_in_a_room() -> None:
+    with pytest.raises(ValueError):
+        replace(initial_world(), inventory=frozenset({Item.COUCH}))
+
+
+def test_world_rejects_an_item_in_two_rooms() -> None:
+    room_items = dict(initial_world().room_items)
+    room_items[Room.RECEPTION] = room_items[Room.RECEPTION] | {Item.COUCH}
+    with pytest.raises(ValueError):
+        replace(initial_world(), room_items=room_items)
+
+
+def test_world_room_items_must_cover_every_room() -> None:
+    room_items = dict(initial_world().room_items)
+    del room_items[Room.ROOF]
+    with pytest.raises(ValueError):
+        replace(initial_world(), room_items=room_items)
+
+
+def test_world_rejects_non_mapping_room_items() -> None:
+    with pytest.raises(TypeError):
+        replace(initial_world(), room_items=[])  # type: ignore[arg-type]
+
+
+def test_initial_world_has_no_objectives() -> None:
+    world = initial_world()
+    assert world.objectives == frozenset()
+    assert isinstance(world.objectives, frozenset)
+    assert world.security_rating == 0
+
+
+def test_initial_world_is_deterministic() -> None:
+    assert initial_world() == initial_world()
+
+
+def test_enum_values_match_command_vocabulary() -> None:
+    grammar = load_default()
+    assert {room.value for room in Room} == grammar.vocab["room"]
+    assert {item.value for item in Item} == grammar.vocab["item"]
+    assert {surface.value for surface in Surface} == grammar.vocab["surface"]
+    assert {surface.value for surface in Surface} | {"ladder"} == (
+        grammar.vocab["target"]
+    )
+
+
+def test_outcome_values() -> None:
+    assert {outcome.value for outcome in Outcome} == {
+        "playing",
+        "victory",
+        "defeat",
+    }
+
+
+@pytest.mark.parametrize(
+    "engagement_won,talks,recruited",
+    [
+        (False, 0, False),
+        (False, 5, False),
+        (True, 0, False),
+        (True, 4, False),
+        (True, 5, True),
+    ],
+)
+def test_recruitment_truth_table(
+    engagement_won: bool, talks: int, recruited: bool
+) -> None:
+    progress = Recruitment(engagement_won=engagement_won, talks=talks)
+    assert progress.recruited is recruited
+
+
+@pytest.mark.parametrize("talks", [-1, 6])
+def test_recruitment_rejects_out_of_range_talks(talks: int) -> None:
+    with pytest.raises(ValueError):
+        Recruitment(talks=talks)
+
+
+@pytest.mark.parametrize(
+    "changes,objective",
+    [
+        ({"door": SurfaceState.BARRICADED}, Objective.DOOR_BARRICADED),
+        ({"window": SurfaceState.BARRICADED}, Objective.WINDOW_BARRICADED),
+        ({"ladder": LadderState.BROKEN}, Objective.FIRE_ESCAPE_BROKEN),
+        ({"inventory": frozenset({Item.SPEAR})}, Objective.SPEAR_BUILT),
+        (
+            {"recruitment": Recruitment(engagement_won=True, talks=5)},
+            Objective.NEIGHBOR_RECRUITED,
+        ),
+    ],
+)
+def test_each_objective_is_derived(
+    changes: dict[str, object], objective: Objective
+) -> None:
+    world = replace(initial_world(), **changes)
+    assert world.objectives == frozenset({objective})
+    assert world.security_rating == 1
+
+
+def test_all_objectives_score_five() -> None:
+    world = replace(
+        initial_world(),
+        door=SurfaceState.BARRICADED,
+        window=SurfaceState.BARRICADED,
+        ladder=LadderState.BROKEN,
+        inventory=frozenset({Item.SPEAR}),
+        recruitment=Recruitment(engagement_won=True, talks=5),
+    )
+    assert world.objectives == frozenset(Objective)
+    assert world.security_rating == 5
+
+
+def test_security_rating_counts_each_task_once() -> None:
+    world = replace(
+        initial_world(),
+        door=SurfaceState.BARRICADED,
+        ladder=LadderState.BROKEN,
+    )
+    assert world.security_rating == 2
+
+
+@pytest.mark.parametrize("room", [None, *Room])
+def test_neighbor_room_accepts_outside_and_every_room(room: Room | None) -> None:
+    world = replace(initial_world(), neighbor_room=room)
+    assert world.neighbor_room is room
+
+
+def test_forced_surface_defaults_to_none_and_accepts_a_surface() -> None:
+    assert initial_world().forced_surface is None
+    world = replace(initial_world(), forced_surface=Surface.WINDOW)
+    assert world.forced_surface is Surface.WINDOW
+
+
+@pytest.mark.parametrize("state", list(SurfaceState))
+def test_surfaces_accept_every_state(state: SurfaceState) -> None:
+    world = replace(initial_world(), door=state)
+    assert world.door is state
+
+
+def test_barricade_resources_accept_zero_and_two() -> None:
+    assert replace(initial_world(), barricade_resources=0).barricade_resources == 0
+    assert replace(initial_world(), barricade_resources=2).barricade_resources == 2
+
+
+@pytest.mark.parametrize("turn", [-1, -100])
+def test_world_rejects_negative_turn(turn: int) -> None:
+    with pytest.raises(ValueError):
+        replace(initial_world(), turn=turn)
+
+
+@pytest.mark.parametrize("resources", [-1, -100])
+def test_world_rejects_negative_barricade_resources(resources: int) -> None:
+    with pytest.raises(ValueError):
+        replace(initial_world(), barricade_resources=resources)
+
+
+def test_world_rejects_mutable_inventory() -> None:
+    with pytest.raises(TypeError):
+        replace(initial_world(), inventory={Item.MOP})  # type: ignore[arg-type]
+
+
+def test_world_is_frozen() -> None:
+    world = initial_world()
+    with pytest.raises(FrozenInstanceError):
+        world.turn = 1  # type: ignore[misc]
+    with pytest.raises(FrozenInstanceError):
+        world.inventory = frozenset()  # type: ignore[misc]
+
+
+def test_world_type_is_importable() -> None:
+    assert isinstance(initial_world(), World)

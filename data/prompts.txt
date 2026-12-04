@@ -1,2 +1,3 @@
 # <menu-id> <label, may contain spaces>
 main choose option
+intro press enter to begin

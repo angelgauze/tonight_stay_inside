@@ -12,11 +12,14 @@ A console-based game where you lock yourself in your apartment to survive a myst
 
 The player is watching TV when an emergency broadcast reports an aggressive entity ravaging a secluded neighborhood. Looking out the window, the player sees the entity nearing their apartment building. They estimate they have limited time to barricade their apartment and survive the encounter.
 
+This entity is the Bad Neighbor. There is one autonomous NPC in the game, and the same character is both the threat in the broadcast and the neighbor the player can encounter and try to recruit.
+
 ## Core gameplay
 
 - The player secures their apartment by performing actions/items that improve an invisible **security rating**.
 - The player needs a security rating of at least **3** to be able to win when time runs out.
 - Actions cost time. When the timer expires, the ending sequence checks completed security tasks; if enough were completed, police arrive and eliminate the entity.
+- Time is measured in turns. One valid time-consuming action advances one turn; informational commands and invalid or impossible actions do not.
 
 ## Building map
 
@@ -46,11 +49,11 @@ Completing tasks raises the apartment's security. The player needs at least 3 co
 2. **Barricade the window** - Obtain metal panels from the Laundry and screw them onto the apartment window.
 3. **Break the fire escape** - Unscrew the ladder on the roof that leads to the apartment.
 4. **Build a weapon** - Combine a mop, kitchen knife, and duct tape to create a spear.
-5. **Recruit the neighbor** - Win an engagement with the bad neighbor, then spend time talking them down (5 times).
+5. **Recruit the neighbor** - Win an engagement with the bad neighbor, then talk them down five times with the `talk` command.
 
 ## Bad Neighbor NPC
 
-The bad neighbor is an autonomous NPC and should be modeled with a finite state machine.
+The bad neighbor is an autonomous NPC modeled with a finite state machine. The automaton owns high-level behavior only: room position, inventory, surfaces, turns, engagement, and recruitment are game-engine state, and reach the automaton only as emitted events. Do not add states or events for engagement or recruitment.
 
 - The neighbor moves randomly from room to room.
 - On the map, represent the neighbor as `0^0` when visible.
@@ -65,11 +68,17 @@ The bad neighbor is an autonomous NPC and should be modeled with a finite state 
 
 The player interacts through typed prompt commands:
 
-- `help`
-- `look`
-- `take`
-- `go to`
-- `inventory`
-- `use`
+| Command | Syntax | Turn |
+|---|---|---|
+| `help` | `help` | no |
+| `look` | `look` | no |
+| `take` | `take <item>` | yes |
+| `go` | `go <room>` | yes |
+| `inventory` | `inventory` | no |
+| `use` | `use <item> on <target>` | yes |
+| `status` | `status` | no |
+| `wait` | `wait` | yes |
+| `talk` | `talk` | yes |
+| `quit` | `quit` | no |
 
-Command parsing and output should be consistent and testable. As new commands/actions are added, document their syntax and effects in specs.
+Command parsing and output should be consistent and testable. The authoritative grammar, slot vocabularies, and error messages are in `docs/spec/commands.md`; the turn pipeline and event mapping are in `docs/spec/turn-order.md`. As new commands/actions are added, document their syntax and effects in specs.

@@ -14,5 +14,3 @@ LOOKING OUT
 # They estimate they have limited time to barricade their apartment and survive.
 TIME IS LIMITED
   Secure your apartment before time runs out.
-
-Press ENTER to begin securing your apartment.

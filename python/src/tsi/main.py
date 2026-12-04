@@ -101,13 +101,15 @@ def main(argv: list[str] | None = None) -> int:
         clear = make_clear(game_write)
     # An interactive terminal echoes the line; scripts and pipes do not.
     echo = args.script is not None or not sys.stdin.isatty()
+    read = make_reader(args.script)
     menu = Menu.load(
         data_dir / "menu.txt", game_write, sound, clear=clear, echo=echo
     )
-    action = menu.run(make_reader(args.script))
-    if action == "play":
-        # Render the placeholder intro scene before the turn loop.
-        render_intro(game_write, data_dir)
+    action = menu.run(read)
+    if action == "play" and args.script is None and not args.dump_sounds:
+        # Render the placeholder intro scene before the turn loop. Scripted
+        # runs suppress it entirely, so no ENTER token is consumed.
+        render_intro(game_write, read, data_dir, echo=echo)
     if args.dump_sounds:
         sound.dump(emit)
     sys.stdout.buffer.flush()

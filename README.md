@@ -2,7 +2,8 @@
 
 An open-source console game where you try to keep something *out* of your
 apartment. An autonomous Neighbor tries to get in, driven by a deterministic
-finite automaton; your typed commands are validated by a second automaton.
+finite automaton; your typed commands are validated by a second automaton. The
+Neighbor and the entity from the emergency broadcast are the same character.
 
 Built for CS205-2, Automata Theory and Formal Languages — Clem Studios.
 
@@ -17,23 +18,24 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Specs (`docs/spec/`) | written |
 | Neighbor DFA (`data/`) | draft table, validated as total + reachable |
 | SplitMix64 PRNG, all three languages | done, parity verified |
-| Cross-language parity harness | done, extended to menu + sound traces |
+| Cross-language parity harness | exists; currently red because the Java/C++ menus are pre-revert and the Java jars are absent |
 | Main menu | Python prompt-driven; Java/C++ still arrow-based (port pending) |
 | Reusable prompt | done, label from `data/prompts.txt` |
 | Menu sounds | Python done; Java/C++ pending port |
-| Python reference game | menu only; turn loop not started; intro placeholder |
+| Python reference game | menu + placeholder intro; turn loop not started |
 | Java port | PRNG + menu |
 | C++ port | PRNG + menu |
 | Command lexer (DFA) | specced, not built |
-| Golden transcripts | menu cases done; game cases not started |
+| Golden transcripts | menu cases committed; 4 of 5 stale after the intro change; game cases not started |
+| Phase 0 game contract | specified in `docs/spec/`; not implemented |
 
 ## Layout
 
 ```
 docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  menu.md  sound.md
-data/             neighbor.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt
-python/           src/tsi/{rng,fsm,menu,prompt,screen,sound,main}.py   tools/   tests/
-java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/*.jar
+data/             commands.txt  neighbor.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt  intro.txt
+python/           src/tsi/{rng,fsm,commands,world,menu,prompt,screen,sound,intro,main}.py   tools/   tests/
+java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/README.md
 cpp/              src/{rng,menu,prompt,sound}.*  src/main.cpp  vendor/miniaudio.h  CMakeLists.txt
 scripts/          parity.sh
 tests/parity/     rng.seq  sounds_*.seq   committed reference output
@@ -46,7 +48,7 @@ tests/golden/     menu_*.script  menu_*.txt   committed menu transcripts
 - JDK 21+ (`javac`, `java`)
 - A C++20 compiler (`g++` or `clang++`), CMake 3.20+ if you use it
 - Optional: `pygame` for Python menu audio (`pip install pygame` in `.venv`)
-- Java raw keyboard input uses the vendored JLine 3 jars in `java/vendor/`
+- Java raw keyboard input needs JLine 3 jars in `java/vendor/`; they are not committed (`.gitignore` excludes `*.jar`), so add them before building Java
 
 There are no third-party dependencies in game logic: that is deliberate; see
 `docs/spec/parity.md`. The exceptions are audio playback — Python uses `pygame`,
@@ -84,6 +86,9 @@ python3 python/src/tsi/main.py
 javac -cp 'java/vendor/*' -d /tmp/tsi java/src/tsi/*.java && java -cp '/tmp/tsi:java/vendor/*' tsi.Main
 cmake -S cpp -B cpp/build && cmake --build cpp/build && ./cpp/build/tsi_game
 ```
+
+The Java command needs the JLine jars in `java/vendor/` first; they are not
+committed.
 
 Run a scripted menu session with the sound trace:
 
@@ -124,7 +129,7 @@ Each of those is documented where it is enforced.
 | `docs/spec/parity.md` | The cross-language contract, the PRNG spec, the harness |
 | `docs/spec/fsm.md` | The Neighbor automaton, formally, and the rules that keep it a DFA |
 | `docs/spec/commands.md` | The command lexer and grammar automaton |
-| `docs/spec/turn-order.md` | Turn pipeline, RNG draw schedule, rendering, `debug fsm` |
+| `docs/spec/turn-order.md` | Turn pipeline, RNG draw schedule, rendering, `--dump-fsm` |
 | `docs/spec/menu.md` | The main menu state, prompt component, line input, and scripted input |
 | `docs/spec/sound.md` | Menu sound events, data format, and backend rules |
 

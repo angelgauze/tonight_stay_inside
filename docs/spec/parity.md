@@ -84,7 +84,12 @@ catches an implementation bug rather than ratifying one.
 | `tests/parity/sounds_<case>.seq` | Python game, `--dump-sounds` | the parity harness, as the reference |
 | `tests/golden/menu_<case>.txt` | Python game, `--script` | the parity harness, as the reference |
 | `data/prompts.txt`, `data/menu.txt` | hand-written | all three loaders, as menu data |
-| `tests/parity/dfa.txt` | Python DFA generator (later step) | the parity harness |
+| `tests/parity/dfa.txt` | `--dump-fsm` (later step) | the parity harness; the Neighbor DFA only |
+| `data/commands.dfa` | `python/tools/gen_commands_dfa.py` (later step) | all three command parsers; the command grammar only |
+
+`tests/parity/dfa.txt` and `data/commands.dfa` are separate artifacts for
+separate machines: the Neighbor DFA and the command grammar. They must not be
+merged or renamed without an approved specification change.
 
 **Reference files are only ever regenerated from the Python implementation** —
 `rng.seq`, the `sounds_*.seq` traces, and the `menu_*.txt` golden transcripts.
@@ -98,7 +103,7 @@ languages would "agree" and become the reference.
 scripts/parity.sh          # build all three, run, diff against the references
 scripts/parity.sh --write  # regenerate references from Python (review the diff)
 
-# Java raw input needs the vendored JLine jars on the classpath:
+# Java raw input needs the JLine jars on the classpath:
 javac -cp 'java/vendor/*' -d /tmp/tsi java/src/tsi/*.java
 java -cp '/tmp/tsi:java/vendor/*' tsi.Main
 ```
@@ -118,3 +123,6 @@ on disk".
 5. Add the case to `tests/golden/` and confirm all three implementations pass.
 6. If it plays a sound, add a row to `data/sounds.txt`, call `sound(id)` at the
    decision point, and add the case to `tests/parity/sounds_<case>.seq`.
+7. If it changes the command grammar, regenerate `data/commands.dfa` and review
+   the diff. If it changes the Neighbor automaton, regenerate
+   `tests/parity/dfa.txt`.

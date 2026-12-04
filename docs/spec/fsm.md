@@ -1,8 +1,10 @@
 # The Neighbor controller: a DFA
 
 The autonomous enemy in *Tonight, Stay Inside* is driven by a deterministic
-finite automaton. This file defines it formally, states the rules that keep it
-a genuine DFA, and explains the one place randomness enters.
+finite automaton. It is the Bad Neighbor: the same character the emergency
+broadcast calls the entity. This file defines the automaton formally, states
+the rules that keep it a genuine DFA, and explains the one place randomness
+enters.
 
 The transition data itself lives in `data/neighbor.fsm` and `data/roll.table`.
 Those two files are the source of truth; this document explains how to read
@@ -27,6 +29,11 @@ is not a DFA, and a missing entry is a bug rather than an "unknown event"
 case.
 
 Terminal states are absorbing: every event maps them to themselves.
+
+For Slice 1 the machine is frozen at **10 states, 14 events, and 140
+transitions**. No states or events are introduced for Slice 1, engagement, or
+recruitment; those are world state (see "What is deliberately *not* in this
+DFA").
 
 ## Where the randomness lives
 
@@ -71,6 +78,12 @@ chooses the symbol:
 | Probing a surface that is open | `SURFACE_OPEN` |
 | Probing a surface that is locked/secured | `SURFACE_SECURED` |
 | Probing a surface that is barricaded | `SURFACE_BARRICADED` |
+
+Choosing the symbol takes two inputs. **Which** surface is being tested comes
+from the current DFA state: `PROBING_DOOR` means the door, `PROBING_WINDOW`
+means the window, and `BREAKING_IN` means the surface recorded when the machine
+entered that state. **What state** that surface is in comes from world state.
+Neither is stored in the automaton.
 
 The transitions are then ordinary rows. Note that `SURFACE_*` is deliberately
 surface-agnostic: the same rows serve a door and a window, so adding a third
@@ -142,9 +155,18 @@ of rooms the current state permits. The DFA decides *that* it moves and *which
 class* of room; the die picks the instance. This keeps |S| small and keeps the
 draw schedule explicit.
 
+Room selection is not part of the Slice 1 draw schedule. Any room-selection
+draw must be added to the schedule in `turn-order.md` before it is implemented;
+do not introduce an unscheduled draw now.
+
 **Player state.** The player's position, inventory, and remaining barricades
 are world state, not automaton state. They reach the automaton only through
 the symbol the engine emits.
+
+**Engagement and recruitment.** Whether an encounter has been won, how many
+times the Neighbor has been talked down, and whether recruitment has succeeded
+are world state. They are not DFA states or events. When recruitment succeeds
+the engine stops feeding events to the automaton; no new symbol is required.
 
 ## Draft status
 

@@ -44,24 +44,32 @@ Each command is declared as a fixed sequence of keywords and typed slots in
 `data/commands.txt`:
 
 ```
-barricade <surface>
-use <item> on <surface>
-go <direction>
-seed <int>
-status
 help
+look
+take <item>
+go <room>
+inventory
+use <item> on <target>
+status
+wait
+talk
 quit
-debug fsm
 ```
 
-Slot types are `surface`, `item`, `direction`, `int`. Each slot has a fixed
+Slot types are `surface`, `item`, `room`, `target`. Each slot has a fixed
 vocabulary, also in that file:
 
 ```
 @surface    door window
-@direction  north south east west
-@item       chair table lamp
+@item       couch panels mop knife duct-tape screwdriver spear
+@room       apartment laundry roof reception janitor
+@target     door window ladder
 ```
+
+`@target` is the union the `use` command can address: the two surfaces and the
+roof ladder. The Neighbor is not a `use` target; interaction with the Neighbor
+is the `talk` command. Slot words are single `WORD` tokens, so multi-word names
+are hyphenated (`duct-tape`).
 
 The declaration compiles to a DFA whose alphabet is `{WORD, INT, END}` plus
 the *match outcome* of each slot. Concretely, build a trie over the keyword
@@ -81,9 +89,43 @@ upgrade path rather than pretending the trie is general.
 
 A DFA has no memory, so it cannot "capture" groups. The standard lexer
 technique applies: the DFA accepts the whole token sequence, and argument
-values are recovered afterwards from the token spans — the token after
-`barricade` is the surface, and so on. Real lexers work exactly this way.
-Do not try to make the automaton remember anything.
+values are recovered afterwards from the token spans — the token after `take`
+is the item, and so on. Real lexers work exactly this way. Do not try to make
+the automaton remember anything.
+
+## Turn cost
+
+Only valid time-consuming actions advance the turn. The command set is fixed:
+no optional arguments and no repetition.
+
+| Command | Syntax | Turn | Player symbol |
+|---|---|---|---|
+| `help` | `help` | no | — |
+| `look` | `look` | no | — |
+| `take` | `take <item>` | yes | `PLAYER_NOISE` |
+| `go` | `go <room>` | yes | `PLAYER_NOISE` |
+| `inventory` | `inventory` | no | — |
+| `use` | `use <item> on <target>` | yes | `PLAYER_BARRICADE` when the action barricades a surface, otherwise `PLAYER_NOISE` |
+| `status` | `status` | no | — |
+| `wait` | `wait` | yes | — (only `TURN_END`) |
+| `talk` | `talk` | yes | `PLAYER_NOISE` |
+| `quit` | `quit` | no | — |
+
+Informational commands (`help`, `look`, `inventory`, `status`) print their own
+output and re-prompt. They do not render a frame, so the one-frame-per-turn
+rule in `turn-order.md` still holds. `status` prints only the status block —
+the `you` / `door` / `window` / `barricades` / `neighbor` lines — without the
+frame header, any other frame content, or a second prompt. `quit` prints
+`== goodbye ==` and ends the run.
+
+`talk` is declared in the grammar from the start so `data/commands.dfa` stays
+stable. In Slice 1 no Neighbor is available, so `talk` is an impossible action:
+it re-prompts and consumes no turn. In the full game it is a valid
+time-consuming action.
+
+`seed <int>` and `debug fsm` are not player commands. The seed is set with
+`--seed`, and the automaton is dumped with `--dump-fsm`; both are test and
+teaching interfaces described in `turn-order.md`.
 
 ## Stage 3: the generated artifact
 
@@ -119,7 +161,14 @@ Every rejection produces one of these, and none of them consume a turn:
 | Incomplete command | `error: <command> needs <what>` |
 | Unknown keyword | `error: unknown command '<word>'` |
 | Bad slot value | `error: '<value>' is not a valid <slot-type>` |
+| Invalid syntax | `error: unexpected '<value>'` |
+| Impossible action | `error: <reason>` (for example `error: there is no exit that way`) |
 | Empty line | no message, re-prompt |
+
+An impossible action is syntactically valid but cannot be applied to the
+current world state — taking an absent item, moving through a missing exit,
+barricading an already-barricaded surface, or talking with no Neighbor present.
+Like a syntax error it re-prompts and consumes no turn.
 
 Messages contain no addresses, no stack traces, and no internal identifiers.
 The proposal's "terminate gracefully" requirement applies to crashes, not to
