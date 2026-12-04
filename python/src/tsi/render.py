@@ -83,7 +83,7 @@ HELP_LINES: tuple[str, ...] = (
     "  help                       show this help",
     "  look                       describe the current room",
     "  go <room>                  move (3 min)",
-    "  take <item>                pick up an item (3 min)",
+    "  take <item>                pick up or take back couch/barricade (3 min)",
     "  use <item> on <target>     use an item (3 min)",
     "  craft <craftable>          build an item (3 min)",
     "  inventory                  list carried items",
@@ -116,13 +116,61 @@ def _visible_neighbor(world: World, dfa_state: str) -> Room | None:
     return world.neighbor_room
 
 
-def _item_list(items: frozenset[Item], styler: Styler) -> str:
-    names = [
-        styler.paint("item", ITEM_NAMES[item])
-        for item in ITEM_ORDER
-        if item in items
-    ]
+def _installed_items(world: World) -> tuple[tuple[Item, str], ...]:
+    """Recoverable items placed on apartment surfaces, in item order."""
+
+    if world.player_room is not Room.APARTMENT:
+        return ()
+    installed: list[tuple[Item, str]] = []
+    if world.door is SurfaceState.BARRICADED:
+        installed.append((Item.COUCH, "door"))
+    if world.window is SurfaceState.BARRICADED:
+        installed.append((Item.PANELS, "window"))
+    return tuple(installed)
+
+
+def _visible_items(world: World) -> tuple[tuple[Item, str | None], ...]:
+    """Room items plus recoverable items installed on apartment surfaces."""
+
+    installed = {item: surface for item, surface in _installed_items(world)}
+    visible: list[tuple[Item, str | None]] = []
+    for item in ITEM_ORDER:
+        if item in world.room_items[world.player_room]:
+            visible.append((item, None))
+        elif item in installed:
+            visible.append((item, installed[item]))
+    return tuple(visible)
+
+
+def _display_name(item: Item, surface: str | None) -> str:
+    """The player-facing name, using the installed form when appropriate."""
+
+    if item is Item.PANELS and surface == "window":
+        return "barricade"
+    return ITEM_NAMES[item]
+
+
+def _item_list(world: World, styler: Styler) -> str:
+    names: list[str] = []
+    for item, surface in _visible_items(world):
+        name = _display_name(item, surface)
+        if surface is not None:
+            name = f"{name} (on {surface})"
+        names.append(styler.paint("item", name))
     return ", ".join(names)
+
+
+def retrieval_hints(world: World) -> tuple[str, ...]:
+    """A short hint for taking installed items back from their surface."""
+
+    installed = _installed_items(world)
+    if not installed:
+        return ()
+    if len(installed) == 2:
+        return ("Hint: take couch or take barricade to take them back.",)
+    item, surface = installed[0]
+    name = _display_name(item, surface)
+    return (f"Hint: take {name} to take it back from the {surface}.",)
 
 
 def _room_cell(
@@ -324,8 +372,10 @@ class Renderer:
             ROOM_NAMES[room] for room in ROOM_EXITS[world.player_room]
         )
         self.emit("Exits: " + exits)
-        items = _item_list(world.room_items[world.player_room], self.styler)
+        items = _item_list(world, self.styler)
         self.emit("You see: " + (items if items else "nothing"))
+        for hint in retrieval_hints(world):
+            self.emit(self.styler.paint("muted", hint))
         self.emit()
 
         for line in map_lines(world, dfa_state, self.styler):
@@ -374,6 +424,14 @@ class Renderer:
         if kind == "took" and effect.detail is not None:
             return (
                 f"You take the {ITEM_NAMES[Item(effect.detail)]}."
+            )
+        if kind == "took_back" and effect.detail is not None:
+            item = Item(effect.detail)
+            surface = "window" if item is Item.PANELS else "door"
+            name = _display_name(item, surface)
+            return self.styler.paint(
+                "success",
+                f"You take the {name} back from the {surface}.",
             )
         if kind == "used_couch":
             return self.styler.paint(
@@ -445,8 +503,10 @@ class Renderer:
             ROOM_NAMES[room] for room in ROOM_EXITS[world.player_room]
         )
         self.emit("Exits: " + exits)
-        items = _item_list(world.room_items[world.player_room], self.styler)
+        items = _item_list(world, self.styler)
         self.emit("You see: " + (items if items else "nothing"))
+        for hint in retrieval_hints(world):
+            self.emit(self.styler.paint("muted", hint))
         if _visible_neighbor(world, dfa_state) is world.player_room:
             self.emit(self.styler.paint("danger", "The neighbor is here."))
 

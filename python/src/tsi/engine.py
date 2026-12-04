@@ -395,9 +395,16 @@ class Engine:
     def _do_take(self, command: Command) -> _Action | str:
         item = Item(_require_arg(command, "item"))
         world = self._world
-        if item not in world.room_items[world.player_room]:
-            return f"error: there is no {item.value} here"
+        if item in world.room_items[world.player_room]:
+            return self._take_from_room(item)
 
+        surface = self._installed_surface(item)
+        if surface is not None and world.player_room is Room.APARTMENT:
+            return self._take_back(item, surface)
+        return f"error: there is no {item.value} here"
+
+    def _take_from_room(self, item: Item) -> _Action:
+        world = self._world
         room_items = dict(world.room_items)
         room_items[world.player_room] = (
             world.room_items[world.player_room] - {item}
@@ -417,6 +424,41 @@ class Engine:
             ),
             "PLAYER_NOISE",
             effect=Effect("took", item.value),
+        )
+
+    def _installed_surface(self, item: Item) -> str | None:
+        """Return the surface an installed item sits on, if any.
+
+        Only the couch (door) and the window barricade (panels) are
+        recoverable. The screwdriver is a tool and is never consumed.
+        """
+
+        world = self._world
+        if item is Item.COUCH and world.door is SurfaceState.BARRICADED:
+            return "door"
+        if item is Item.PANELS and world.window is SurfaceState.BARRICADED:
+            return "window"
+        return None
+
+    def _take_back(self, item: Item, surface: str) -> _Action:
+        """Remove an installed couch or window barricade and carry it again."""
+
+        world = self._world
+        if surface == "door":
+            world = replace(world, door=SurfaceState.OPEN)
+        else:
+            world = replace(world, window=SurfaceState.SECURED)
+        return _Action(
+            replace(
+                world,
+                inventory=world.inventory | {item},
+                barricade_resources=world.barricade_resources + 1,
+                minutes_remaining=_spend(
+                    world.minutes_remaining, EXPLORATION_MINUTES
+                ),
+            ),
+            "PLAYER_NOISE",
+            effect=Effect("took_back", item.value),
         )
 
     def _do_use(self, command: Command) -> _Action | str:

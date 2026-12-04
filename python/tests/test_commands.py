@@ -222,6 +222,21 @@ def test_duct_tape_accepts_spaced_alias(line: str) -> None:
     assert result.arg("item") == "duct-tape"
 
 
+@pytest.mark.parametrize("line", ["take barricade", "take BARRICADE"])
+def test_barricade_accepts_panels_alias(line: str) -> None:
+    result = parse(line, GRAMMAR)
+    assert isinstance(result, Command)
+    assert result.name == "take"
+    assert result.arg("item") == "panels"
+
+
+def test_barricade_alias_matches_only_a_whole_word() -> None:
+    result = parse("take barricaded", GRAMMAR)
+    assert isinstance(result, ParseError)
+    assert result.kind == "bad_slot"
+    assert result.message == "error: 'barricaded' is not a valid item"
+
+
 @pytest.mark.parametrize("line", ["", "   ", "\t  "])
 def test_empty_lines_are_not_errors(line: str) -> None:
     assert parse(line, GRAMMAR) is EMPTY

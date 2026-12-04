@@ -55,15 +55,20 @@ class LexError(Exception):
         super().__init__(f"unexpected character {char!r} at column {column}")
 
 
-# Multi-word item aliases that the player may type with spaces. The lexer
-# splits on whitespace, so collapse them to their canonical hyphenated form
+# Item aliases the player may type. ``duct tape`` is a spaced spelling of the
+# hyphenated item; ``barricade`` is the installed form of the window panels.
+# The lexer splits on whitespace, so collapse each alias to its canonical item
 # before tokenization. Commands are case-insensitive, so matching is done on
 # the lowered line while the canonical (lowercase) form is substituted in.
-_ITEM_ALIASES = (("duct tape", "duct-tape"),)
+_ITEM_ALIASES = (("duct tape", "duct-tape"), ("barricade", "panels"))
+
+
+def _is_word_character(char: str) -> bool:
+    return char in _WORD_CONTINUE
 
 
 def _collapse_aliases(line: str) -> str:
-    """Replace space-separated item aliases with their canonical form."""
+    """Replace whole-word item aliases with their canonical form."""
 
     lowered = line.lower()
     result = line
@@ -73,9 +78,17 @@ def _collapse_aliases(line: str) -> str:
             pos = lowered.find(phrase, start)
             if pos == -1:
                 break
-            result = result[:pos] + canonical + result[pos + len(phrase) :]
-            lowered = result.lower()
-            start = pos + len(canonical)
+            end = pos + len(phrase)
+            starts_word = pos == 0 or not _is_word_character(lowered[pos - 1])
+            ends_word = end == len(lowered) or not _is_word_character(
+                lowered[end]
+            )
+            if starts_word and ends_word:
+                result = result[:pos] + canonical + result[end:]
+                lowered = result.lower()
+                start = pos + len(canonical)
+            else:
+                start = pos + 1
     return result
 
 

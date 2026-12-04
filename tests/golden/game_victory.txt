@@ -497,7 +497,8 @@ seed 000000000000002a   time 0042
 You barricade the window with the panels.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: couch
+You see: couch, barricade (on window)
+Hint: take barricade to take it back from the window.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -677,7 +678,8 @@ seed 000000000000002a   time 0024
 You move to the Apartment.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: couch
+You see: couch, barricade (on window)
+Hint: take barricade to take it back from the window.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -707,7 +709,8 @@ seed 000000000000002a   time 0021
 You barricade the door with the couch.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: nothing
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -737,7 +740,8 @@ seed 000000000000002a   time 0018
 You wait.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: nothing
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -767,7 +771,8 @@ seed 000000000000002a   time 0015
 You wait.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: nothing
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -797,7 +802,8 @@ seed 000000000000002a   time 0012
 You wait.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: nothing
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -827,7 +833,8 @@ seed 000000000000002a   time 0009
 You wait.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: nothing
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -857,7 +864,8 @@ seed 000000000000002a   time 0006
 You wait.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: nothing
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -887,7 +895,8 @@ seed 000000000000002a   time 0003
 You wait.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: nothing
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |
@@ -917,7 +926,8 @@ seed 000000000000002a   time 0000
 You wait.
 You are in the Apartment.
 Exits: Laundry, Janitor
-You see: nothing
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
 
 +-------------------+          +-------------------+
 |      Laundry      |----------|    Apartment @    |

@@ -98,6 +98,33 @@ door, window, ladder, spear, neighbor
 
 A completed objective is shown as `[x]`; an incomplete one as `[ ]`.
 
+## Visible items and retrieval hints
+
+The room summary lists items in the current room. While the player is in the
+apartment, items installed on its surfaces are listed after the room items in
+canonical item order, with their surface:
+
+```text
+You see: couch (on door), barricade (on window)
+```
+
+The installed window barricade is the panels item, so it is displayed as
+`barricade`. A hint line follows the item list while the player can recover an
+installed item:
+
+```text
+Hint: take couch to take it back from the door.
+Hint: take barricade to take it back from the window.
+```
+
+When both are installed the hint collapses to one line:
+
+```text
+Hint: take couch or take barricade to take them back.
+```
+
+`look` shows the same visible-item list and hint.
+
 ## Action feedback
 
 The engine returns a structured `Effect` with each accepted turn. The renderer
@@ -107,6 +134,7 @@ maps it to prose:
 |---|---|
 | `moved` | `You move to the <room>.` |
 | `took` | `You take the <item>.` |
+| `took_back` | `You take the couch back from the door.` / `You take the barricade back from the window.` |
 | `used_couch` | `You barricade the door with the couch.` |
 | `used_panels` | `You barricade the window with the panels.` |
 | `used_screwdriver` | `You unscrew the ladder. The fire escape is broken.` |
@@ -129,7 +157,7 @@ a frame.
 - `help` prints the command list, including the three-minute cost of
   exploration actions and the encounter-only status of `engage` and `flee`.
 - `look` prints the room name, a one-line description, exits, visible items,
-  and whether the Neighbor is in the room.
+  retrieval hints, and whether the Neighbor is in the room.
 - `inventory` prints carried items in canonical item order, or
   `You are carrying nothing.`
 - `status` prints only the seven status lines, without the frame header or

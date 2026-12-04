@@ -72,6 +72,8 @@ has a fixed vocabulary, also in that file:
 
 Note: `duct tape` (with a space) is accepted as an alias for `duct-tape`; the
 parser normalizes it before tokenization so it matches the `item` vocabulary.
+`barricade` is likewise accepted as an alias for `panels` when the player takes
+the installed window barricade back.
 
 `@target` is the union the `use` command can address: the two surfaces and the
 roof ladder. The Neighbor is not a `use` target. `@surface` is reserved for
@@ -144,6 +146,19 @@ The exploration `use` pairs are:
 | `use couch on door` | Sets the door to `barricaded`, consumes the couch and one barricade resource. The couch may be in the apartment or carried. |
 | `use panels on window` | Sets the window to `barricaded`, consumes the panels and one barricade resource. The panels must be carried. |
 | `use screwdriver on ladder` | Sets the ladder to `broken`. The screwdriver is a tool and is **not** consumed. |
+
+### Taking installed barricades back
+
+Only the couch and the window barricade can be recovered:
+
+| Command | Effect |
+|---|---|
+| `take couch` while the door is barricaded | Sets the door back to `open`, carries the couch, and restores one barricade resource. |
+| `take barricade` (or `take panels`) while the window is barricaded | Sets the window back to `secured`, carries the panels, and restores one barricade resource. |
+
+Both require the player to be in the apartment and cost 3 minutes like any
+other `take`. The screwdriver is a tool and is never installed, so it has no
+take-back form.
 
 Crafting is the fourth security objective. `craft spear`:
 

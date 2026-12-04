@@ -599,6 +599,118 @@ def test_taking_the_same_item_twice_is_rejected() -> None:
     )
 
 
+# --- taking installed barricades back --------------------------------------
+
+
+def test_take_couch_back_from_the_door() -> None:
+    world = world_without(
+        Room.APARTMENT,
+        Item.COUCH,
+        door=SurfaceState.BARRICADED,
+        barricade_resources=0,
+    )
+    engine = make_engine(world=world)
+
+    result = engine.submit("take couch")
+
+    assert result.kind == "turn"
+    assert engine.world.door is SurfaceState.OPEN
+    assert engine.world.inventory == frozenset({Item.COUCH})
+    assert engine.world.barricade_resources == 1
+    assert engine.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
+    assert Objective.DOOR_BARRICADED not in engine.world.objectives
+    assert result.emitted[0] == "PLAYER_NOISE"
+    assert result.effect is not None
+    assert result.effect.kind == "took_back"
+    assert result.effect.detail == "couch"
+
+
+def test_take_barricade_back_from_the_window() -> None:
+    world = world_without(
+        Room.LAUNDRY,
+        Item.PANELS,
+        window=SurfaceState.BARRICADED,
+        barricade_resources=1,
+    )
+    engine = make_engine(world=world)
+
+    result = engine.submit("take barricade")
+
+    assert result.kind == "turn"
+    assert engine.world.window is SurfaceState.SECURED
+    assert engine.world.inventory == frozenset({Item.PANELS})
+    assert engine.world.barricade_resources == 2
+    assert engine.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
+    assert Objective.WINDOW_BARRICADED not in engine.world.objectives
+    assert result.effect is not None
+    assert result.effect.kind == "took_back"
+    assert result.effect.detail == "panels"
+
+
+def test_take_panels_back_from_the_window() -> None:
+    world = world_without(
+        Room.LAUNDRY,
+        Item.PANELS,
+        window=SurfaceState.BARRICADED,
+        barricade_resources=1,
+    )
+    engine = make_engine(world=world)
+
+    result = engine.submit("take panels")
+
+    assert result.kind == "turn"
+    assert engine.world.window is SurfaceState.SECURED
+    assert engine.world.inventory == frozenset({Item.PANELS})
+
+
+def test_take_back_requires_the_apartment() -> None:
+    world = world_without(
+        Room.APARTMENT,
+        Item.COUCH,
+        player_room=Room.LAUNDRY,
+        door=SurfaceState.BARRICADED,
+        barricade_resources=0,
+    )
+    engine = make_engine(world=world)
+
+    result = engine.submit("take couch")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: there is no couch here"
+    assert engine.world.door is SurfaceState.BARRICADED
+    assert engine.world.minutes_remaining == START_MINUTES
+
+
+def test_take_back_then_use_again() -> None:
+    world = world_without(
+        Room.APARTMENT,
+        Item.COUCH,
+        door=SurfaceState.BARRICADED,
+        barricade_resources=0,
+    )
+    engine = make_engine(world=world)
+
+    engine.submit("take couch")
+    result = engine.submit("use couch on door")
+
+    assert result.kind == "turn"
+    assert engine.world.door is SurfaceState.BARRICADED
+    assert engine.world.barricade_resources == 0
+
+
+def test_take_back_is_limited_to_couch_and_barricade() -> None:
+    engine = make_engine(world=world_with(ladder=LadderState.BROKEN))
+
+    result = engine.submit("take screwdriver")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: there is no screwdriver here"
+
+
 # --- the canonical use effects ---------------------------------------------
 
 

@@ -16,6 +16,7 @@ flee <room>
 quit
 
 # Slot vocabularies. @surface is reserved for future surface actions.
+# 'barricade' is a parser alias for 'panels' when taking the window barricade back.
 @surface door window
 @item couch panels mop knife duct-tape screwdriver spear
 @room apartment laundry roof reception janitor

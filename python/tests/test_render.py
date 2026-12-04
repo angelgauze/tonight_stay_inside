@@ -17,6 +17,7 @@ from tsi.render import (
     flee_targets,
     map_lines,
     neighbor_label,
+    retrieval_hints,
     status_lines,
 )
 from tsi.style import COLOR, PLAIN, Styler
@@ -46,6 +47,23 @@ def carried(*items: Item, **changes: object) -> World:
     return replace(base, room_items=room_items, inventory=frozenset(items))
 
 
+def barricaded_world(*, door: bool = False, window: bool = False) -> World:
+    """Return an apartment world with the requested surfaces barricaded."""
+
+    room_items = dict(initial_world().room_items)
+    if door:
+        room_items[Room.APARTMENT] = room_items[Room.APARTMENT] - {Item.COUCH}
+    if window:
+        room_items[Room.LAUNDRY] = room_items[Room.LAUNDRY] - {Item.PANELS}
+    return replace(
+        initial_world(),
+        room_items=room_items,
+        door=SurfaceState.BARRICADED if door else SurfaceState.OPEN,
+        window=SurfaceState.BARRICADED if window else SurfaceState.SECURED,
+        barricade_resources=0,
+    )
+
+
 def render(
     world: World,
     dfa_state: str = "ASLEEP",
@@ -66,6 +84,38 @@ def test_frame_starts_with_the_fixed_header_and_room_summary() -> None:
     assert lines[3] == "You are in the Apartment."
     assert lines[4] == "Exits: Laundry, Janitor"
     assert lines[5] == "You see: couch"
+
+
+def test_frame_shows_installed_items_with_their_surface() -> None:
+    lines = render(barricaded_world(door=True, window=True))
+    assert "You see: couch (on door), barricade (on window)" in lines
+
+
+def test_frame_hint_names_a_single_installed_item() -> None:
+    assert "Hint: take couch to take it back from the door." in render(
+        barricaded_world(door=True)
+    )
+    assert "Hint: take barricade to take it back from the window." in render(
+        barricaded_world(window=True)
+    )
+
+
+def test_frame_hint_for_both_installed_items() -> None:
+    lines = render(barricaded_world(door=True, window=True))
+    assert "Hint: take couch or take barricade to take them back." in lines
+
+
+def test_retrieval_hints_are_empty_without_installed_items() -> None:
+    assert retrieval_hints(initial_world()) == ()
+
+
+def test_look_shows_installed_items_and_hint() -> None:
+    out: list[str] = []
+    Renderer(out.append).info(
+        "look", barricaded_world(door=True, window=True), "ASLEEP"
+    )
+    assert "You see: couch (on door), barricade (on window)\n" in out
+    assert "Hint: take couch or take barricade to take them back.\n" in out
 
 
 def test_frame_draws_the_boxed_map_and_marks_the_player() -> None:
@@ -155,6 +205,14 @@ def test_inventory_is_empty_or_sorted() -> None:
     [
         (Effect("moved", "laundry"), "You move to the Laundry."),
         (Effect("took", "mop"), "You take the mop."),
+        (
+            Effect("took_back", "couch"),
+            "You take the couch back from the door.",
+        ),
+        (
+            Effect("took_back", "panels"),
+            "You take the barricade back from the window.",
+        ),
         (Effect("used_couch"), "You barricade the door with the couch."),
         (Effect("used_panels"), "You barricade the window with the panels."),
         (
