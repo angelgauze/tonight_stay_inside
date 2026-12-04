@@ -123,6 +123,24 @@ stable. In Slice 1 no Neighbor is available, so `talk` is an impossible action:
 it re-prompts and consumes no turn. In the full game it is a valid
 time-consuming action.
 
+### Phase 4 effects
+
+Only these `use` pairs are implemented in Phase 4:
+
+| Command | Effect |
+|---|---|
+| `use couch on door` | Sets the door to `barricaded`, consumes the couch and one barricade resource. The couch may be in the apartment or carried. |
+| `use panels on window` | Sets the window to `barricaded`, consumes the panels and one barricade resource. The panels must be carried. |
+| `use screwdriver on ladder` | Sets the ladder to `broken`. The screwdriver is a tool and is **not** consumed. |
+
+Crafting, combat, encounters, and recruitment are later phases.
+
+Once the DFA reaches `GONE` or `INSIDE`, gameplay commands (`wait`, `go`,
+`take`, `use`, `talk`) are rejected with `error: the game is over` without
+consuming a turn, emitting a symbol, or drawing from the PRNG. Informational
+commands and `quit` still work. The DFA terminal flag is not the game's
+victory/defeat verdict; `World.outcome` stays `playing` in Phase 4.
+
 `seed <int>` and `debug fsm` are not player commands. The seed is set with
 `--seed`, and the automaton is dumped with `--dump-fsm`; both are test and
 teaching interfaces described in `turn-order.md`.
@@ -169,6 +187,25 @@ An impossible action is syntactically valid but cannot be applied to the
 current world state — taking an absent item, moving through a missing exit,
 barricading an already-barricaded surface, or talking with no Neighbor present.
 Like a syntax error it re-prompts and consumes no turn.
+
+### Phase 4 impossible-action messages
+
+| Situation | Message |
+|---|---|
+| `go` to the same or a non-adjacent room | `error: there is no exit that way` |
+| `go` through a barricaded apartment door | `error: the door is blocked` |
+| `take` an item that is not in the room | `error: there is no <item> here` |
+| `use` from the wrong room | `error: you must be in the apartment` / `error: you must be on the roof` |
+| `use` a surface item that is not carried | `error: you do not have the <item>` |
+| `use` the couch when it is not present | `error: there is no couch here` |
+| `use` an already-barricaded door | `error: the door is already barricaded` |
+| `use` an already-barricaded window | `error: the window is already barricaded` |
+| `use` the screwdriver on a broken ladder | `error: the ladder is already broken` |
+| `use` with no barricade resources | `error: you have no barricade materials` |
+| `use` an unsupported item/target pair | `error: that does not work` |
+| `talk` with no Neighbor in the room | `error: there is no one to talk to` |
+| `talk` with the Neighbor present in Phase 4 | `error: you cannot talk right now` |
+| any gameplay command after a DFA terminal state | `error: the game is over` |
 
 Messages contain no addresses, no stack traces, and no internal identifiers.
 The proposal's "terminate gracefully" requirement applies to crashes, not to

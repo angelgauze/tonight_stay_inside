@@ -92,6 +92,26 @@ ROOM_ITEMS: Mapping[Room, frozenset[Item]] = MappingProxyType(
     }
 )
 
+# Fixed room connectivity. Symmetric, no self-loops, every room reachable.
+ROOM_EXITS: Mapping[Room, tuple[Room, ...]] = MappingProxyType(
+    {
+        Room.APARTMENT: (Room.LAUNDRY, Room.JANITOR),
+        Room.LAUNDRY: (Room.APARTMENT, Room.ROOF, Room.RECEPTION),
+        Room.ROOF: (Room.LAUNDRY, Room.JANITOR),
+        Room.RECEPTION: (Room.LAUNDRY, Room.JANITOR),
+        Room.JANITOR: (Room.APARTMENT, Room.ROOF, Room.RECEPTION),
+    }
+)
+
+# Canonical order for Neighbor room selection. The engine filters this tuple by
+# adjacency, so the order never depends on set or mapping iteration.
+COMMON_ROOMS: tuple[Room, ...] = (
+    Room.LAUNDRY,
+    Room.ROOF,
+    Room.RECEPTION,
+    Room.JANITOR,
+)
+
 TALKS_TO_RECRUIT = 5
 
 

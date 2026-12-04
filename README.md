@@ -22,10 +22,11 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Main menu | Python prompt-driven; Java/C++ still arrow-based (port pending) |
 | Reusable prompt | done, label from `data/prompts.txt` |
 | Menu sounds | Python done; Java/C++ pending port |
-| Python reference game | menu + placeholder intro; turn loop not started |
+| Python reference game | menu + intro + engine foundations; turn loop/renderer not started |
 | Java port | PRNG + menu |
 | C++ port | PRNG + menu |
-| Command lexer (DFA) | specced, not built |
+| Command lexer (DFA) | done (Python) |
+| Game engine (Phase 4) | dispatch, turn pipeline, Neighbor movement, terminal gating |
 | Golden transcripts | menu cases committed; 4 of 5 stale after the intro change; game cases not started |
 | Phase 0 game contract | specified in `docs/spec/`; not implemented |
 
@@ -34,7 +35,7 @@ want to understand how a DFA turns into enemy behaviour, start at
 ```
 docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  menu.md  sound.md
 data/             commands.txt  neighbor.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt  intro.txt
-python/           src/tsi/{rng,fsm,commands,world,menu,prompt,screen,sound,intro,main}.py   tools/   tests/
+python/           src/tsi/{rng,fsm,commands,world,engine,menu,prompt,screen,sound,intro,main}.py   tools/   tests/
 java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/README.md
 cpp/              src/{rng,menu,prompt,sound}.*  src/main.cpp  vendor/miniaudio.h  CMakeLists.txt
 scripts/          parity.sh

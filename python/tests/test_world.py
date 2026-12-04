@@ -12,6 +12,8 @@ import pytest
 
 from tsi.commands import load_default
 from tsi.world import (
+    COMMON_ROOMS,
+    ROOM_EXITS,
     ROOM_ITEMS,
     Item,
     LadderState,
@@ -274,3 +276,66 @@ def test_world_is_frozen() -> None:
 
 def test_world_type_is_importable() -> None:
     assert isinstance(initial_world(), World)
+
+
+def test_room_exits_cover_every_room_without_self_loops() -> None:
+    assert set(ROOM_EXITS) == set(Room)
+    for room, exits in ROOM_EXITS.items():
+        assert room not in exits
+        assert all(isinstance(exit_room, Room) for exit_room in exits)
+        assert len(set(exits)) == len(exits)
+
+
+def test_room_exits_are_symmetric() -> None:
+    for room, exits in ROOM_EXITS.items():
+        for exit_room in exits:
+            assert room in ROOM_EXITS[exit_room]
+
+
+def test_every_room_is_reachable() -> None:
+    seen = {Room.APARTMENT}
+    frontier = [Room.APARTMENT]
+    while frontier:
+        room = frontier.pop()
+        for exit_room in ROOM_EXITS[room]:
+            if exit_room not in seen:
+                seen.add(exit_room)
+                frontier.append(exit_room)
+    assert seen == set(Room)
+
+
+def test_room_exits_mapping_is_immutable() -> None:
+    with pytest.raises(TypeError):
+        ROOM_EXITS[Room.APARTMENT] = ()  # type: ignore[index]
+
+
+def test_common_rooms_are_the_non_apartment_rooms_in_canonical_order() -> None:
+    assert COMMON_ROOMS == (
+        Room.LAUNDRY,
+        Room.ROOF,
+        Room.RECEPTION,
+        Room.JANITOR,
+    )
+    assert set(COMMON_ROOMS) == set(Room) - {Room.APARTMENT}
+
+
+def test_common_room_subgraph_is_connected() -> None:
+    seen = {COMMON_ROOMS[0]}
+    frontier = [COMMON_ROOMS[0]]
+    while frontier:
+        room = frontier.pop()
+        for exit_room in ROOM_EXITS[room]:
+            if exit_room in COMMON_ROOMS and exit_room not in seen:
+                seen.add(exit_room)
+                frontier.append(exit_room)
+    assert seen == set(COMMON_ROOMS)
+
+
+def test_every_common_room_has_two_common_neighbors() -> None:
+    for room in COMMON_ROOMS:
+        neighbors = [
+            exit_room
+            for exit_room in ROOM_EXITS[room]
+            if exit_room in COMMON_ROOMS
+        ]
+        assert len(neighbors) == 2

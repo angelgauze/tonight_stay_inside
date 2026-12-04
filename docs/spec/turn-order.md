@@ -24,11 +24,12 @@ One turn is exactly these steps, in this order:
 | 3 | Emit the player-action symbol (`PLAYER_NOISE`, `PLAYER_HIDE`, `PLAYER_BARRICADE`, `PLAYER_LOCK`) to δ. `wait` skips this step. | 0 |
 | 4 | Emit the end-of-turn symbol: `TURN_END`, or `SURFACE_OPEN` / `SURFACE_SECURED` / `SURFACE_BARRICADED` if a probe is in progress (see below and `fsm.md`). | 0 |
 | 5 | While the current state is `DECIDING`: draw one d6, map it to `ROLL_1` … `ROLL_6`, emit that symbol to δ. | 1 |
-| 6 | Render the frame. | 0 |
-| 7 | Apply the ending policy: `INSIDE` always ends the game in defeat. In the Slice 1 demo `GONE` ends the game in victory; in the full game `GONE` only means the Neighbor retreated and the turn loop continues until the timer expires. | 0 |
+| 6 | If the current state is `PROWLING`: draw one room index and move the Neighbor (see below). | 1 |
+| 7 | Render the frame. | 0 |
+| 8 | Apply the ending policy (deferred in Phase 4; see below). | 0 |
 
 `quit` is a valid, non-turn-consuming terminal command: it exits at step 2, so
-steps 3–7 do not run, no DFA event is emitted, and the turn counter does not
+steps 3–8 do not run, no DFA event is emitted, and the turn counter does not
 advance.
 
 Informational commands never render a frame, so the one-frame-per-turn rule
@@ -52,21 +53,71 @@ machine into `BREAKING_IN`; that record is world state, not automaton state.
 
 ### The invariant
 
-**At most one draw per turn, and it happens at step 5 if and only if the state
-is `DECIDING`.**
+**At most one d6 and at most one room draw per completed turn.**
+
+- The d6 is drawn at step 5 if and only if the state is `DECIDING`.
+- The room index is drawn at step 6 if and only if the state after step 5 is
+  `PROWLING`.
+- The order is always d6 first, then room. A turn contains both draws only
+  when the d6 result is `ROLL_5`.
 
 Because `DECIDING` never transitions to itself, the `while` in step 5 executes
 at most once. This is enforced by validation rule 8 in `fsm.md`, not by trust.
+`rng.below(n)` consumes exactly one 64-bit draw even when `n` is 1, so step 6
+always advances the stream once when it runs.
 
 The practical consequence: the draw schedule is a pure function of the
 sequence of symbols already fed in, which is itself a pure function of the
-player's script. Two implementations that agree on δ therefore agree on every
-die roll, forever.
+player's script. Two implementations that agree on δ and on the room graph
+therefore agree on every draw, forever.
 
-If a later feature needs a second draw — room selection, loot, a critical hit —
-it must be added to this table **first**, with an explicit condition, and the
-golden fixtures regenerated. Do not add a draw inside a rendering or helper
-function.
+Do not add a draw inside a rendering or helper function. Any new draw must be
+added to this table first, with an explicit condition, and the golden fixtures
+regenerated.
+
+### Neighbor room movement
+
+The Neighbor's physical room is world state, not DFA state. Step 6 runs on
+**every** completed turn whose post-step-5 state is `PROWLING`, including turns
+where the Neighbor was already prowling.
+
+`COMMON_ROOMS` is the canonical order `laundry, roof, reception, janitor`.
+Candidates are:
+
+- all four common rooms when `neighbor_room` is `None`;
+- otherwise the adjacent common rooms, filtered in `COMMON_ROOMS` order.
+
+`index = rng.below(len(candidates))`, then
+`neighbor_room = candidates[index]`. The current room is never a candidate, so
+the Neighbor always moves. The Neighbor stays out of the apartment until
+`INSIDE`.
+
+The room graph is:
+
+| Room | Exits |
+|---|---|
+| Apartment | Laundry, Janitor |
+| Laundry | Apartment, Roof, Reception |
+| Roof | Laundry, Janitor |
+| Reception | Laundry, Janitor |
+| Janitor | Apartment, Roof, Reception |
+
+When the state is not `PROWLING`, the Neighbor's physical room follows the
+DFA: `None` while distant, probing, breaking in, retreating, or gone, and
+`apartment` only in `INSIDE`.
+
+### Terminal gating
+
+`GONE` and `INSIDE` are DFA terminal states. They are not the game's
+victory/defeat verdict. In Phase 4 the engine exposes a terminal flag and
+leaves `World.outcome` as `playing`; the ending policy at step 8 is deferred.
+
+Once the DFA is terminal, `submit()` rejects every gameplay command (`wait`,
+`go`, `take`, `use`, `talk`) with a fixed terminal result. It does not change
+the world, the turn counter, the DFA state, or the PRNG, and it emits no
+symbols or draws. Informational commands and `quit` still work, so the player
+is never trapped. Repeated gameplay submissions return the same terminal
+result.
 
 ## Slice 1 initial state
 
@@ -85,12 +136,16 @@ the prologue frame at turn `0000` and every Slice 1 golden transcript.
 | Turn | `0` |
 | Uninstalled barricade resources | `1` (the couch) |
 
-Slice 1 has no turn limit. It ends only when the DFA reaches `GONE` (victory)
-or `INSIDE` (defeat), or when the player types `quit`.
+Slice 1 has no turn limit. In Phase 4 the DFA reaches `GONE` or `INSIDE` and
+the engine exposes a terminal flag; mapping those states to victory or defeat
+is the ending policy, which is deferred. `quit` still ends the run.
+
+Phase 4 never writes `World.outcome`; it remains `playing`. The DFA terminal
+flag is separate from the eventual victory/defeat policy.
 
 ## Rendering
 
-- Exactly one frame per turn, emitted at step 6, plus the prologue frame at
+- Exactly one frame per turn, emitted at step 7, plus the prologue frame at
   turn `0000`. No partial frames, no incremental redraw during a turn.
 - Informational commands do not render a frame; they print their own output and
   re-prompt.
@@ -136,10 +191,10 @@ The `neighbor` line reports what the player can perceive, not the DFA state:
 | `gone` | `GONE` |
 | `inside` | `INSIDE` |
 
-`PROWLING` is the Neighbor's roaming state. In the full game the engine owns
-its physical room and moves it through the building; the line must describe
-where it actually is and must never report `distant` while the Neighbor is
-moving. The full-game wording is fixed when the room graph is implemented.
+`PROWLING` is the Neighbor's roaming state. The engine owns its physical room
+and moves it through the building; the line must describe where it actually is
+and must never report `distant` while the Neighbor is moving. Phase 4 tracks
+the room but leaves the final wording to the renderer phase.
 
 Nothing that varies between runs may appear: no timestamps, no durations, no
 PID, no locale-formatted numbers.

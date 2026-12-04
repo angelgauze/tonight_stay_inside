@@ -30,6 +30,10 @@ case.
 
 Terminal states are absorbing: every event maps them to themselves.
 
+`GONE` and `INSIDE` are terminal for the automaton, not verdicts for the game.
+Phase 4 exposes a terminal flag and leaves `World.outcome` as `PLAYING`; the
+ending policy is a later phase.
+
 For Slice 1 the machine is frozen at **10 states, 14 events, and 140
 transitions**. No states or events are introduced for Slice 1, engagement, or
 recruitment; those are world state (see "What is deliberately *not* in this
@@ -58,7 +62,8 @@ alphabet.
 
 `DECIDING` never transitions back into `DECIDING`, so at most one die is
 rolled per turn. That invariant is what makes the RNG draw schedule in
-`turn-order.md` predictable, and it is asserted at load time.
+`turn-order.md` predictable, and it is asserted at load time. A separate room
+draw may follow at step 6; it is not a die.
 
 ## Two rules that keep it a DFA
 
@@ -155,9 +160,11 @@ of rooms the current state permits. The DFA decides *that* it moves and *which
 class* of room; the die picks the instance. This keeps |S| small and keeps the
 draw schedule explicit.
 
-Room selection is not part of the Slice 1 draw schedule. Any room-selection
-draw must be added to the schedule in `turn-order.md` before it is implemented;
-do not introduce an unscheduled draw now.
+`PROWLING` permits the common rooms; probing, breaking in, retreating, and gone
+permit none; `INSIDE` places the Neighbor in the apartment. Room selection is
+part of the approved draw schedule: the engine draws a d6 at step 5 when the
+state is `DECIDING`, then draws a room index at step 6 when the resulting state
+is `PROWLING`. See `turn-order.md`.
 
 **Player state.** The player's position, inventory, and remaining barricades
 are world state, not automaton state. They reach the automaton only through
