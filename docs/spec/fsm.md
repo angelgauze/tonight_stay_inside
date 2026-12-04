@@ -170,7 +170,7 @@ the symbol the engine emits.
 **Engagement and recruitment.** Whether an encounter has been won, how many
 times the Neighbor has been talked down, and whether recruitment has succeeded
 are world state. They are not DFA states or events. Engagement is resolved by
-the encounter system with a d20 check; recruitment is dormant in Phase 5.
+the encounter system with a d20 check; recruitment remains dormant.
 
 ## Draft status
 

@@ -22,8 +22,8 @@ IMPORTANT PROJECT CONSTRAINTS
   and encounter resolution.
 - Recruitment remains a separate gameplay process using the existing
   state/event model.
-- Phase 5 is implemented in Python. Phase 6 remains a planning scope until its
-  detailed specification is reviewed and approved.
+- Phase 5 and Phase 6 are implemented in Python. Java and C++ remain menu-only
+  until their turn loops are ported.
 - The actual Phase 4 code must be inspected before finalizing interfaces.
   This roadmap does not assume unverified class, function, or module names.
 
@@ -367,7 +367,9 @@ Artifacts:
 - tests/parity/dfa.txt, produced by python/src/tsi/main.py --dump-fsm
 
 PHASE 6 — RENDERING AND FINAL INTEGRATION
-Status: PENDING
+Status: IMPLEMENTED IN PYTHON (reduced scope; see the implementation record
+below). The detailed subsections are the original planning text; where they
+conflict with the record, the record and docs/spec/ win.
 
 Goal:
 Present the completed gameplay systems clearly through the console interface.
@@ -416,6 +418,39 @@ Exit criteria:
 - All displays accurately represent game state.
 - All tests pass.
 - Project documentation matches the final implementation.
+
+PHASE 6 IMPLEMENTATION RECORD (PYTHON)
+--------------------------------------
+Status: COMPLETE for the approved reduced scope. Java and C++ are not ported
+yet.
+
+Implemented:
+- Interactive turn loop in python/src/tsi/game.py: prologue frame, input,
+  engine submission, frame rendering, informational output, endings, EOF and
+  quit handling.
+- Renderer in python/src/tsi/render.py: fixed header, room summary, boxed
+  building map, status block, inventory, look, help, encounter panel, endings,
+  and action-feedback prose.
+- Semantic colour in python/src/tsi/style.py, gated by --no-color, NO_COLOR,
+  non-TTY stdout, TERM=dumb, --script, --dump-sounds, and --dump-fsm.
+- Spear crafting: craft <craftable> in the grammar, recipe in world.py,
+  dispatch in engine.py, and structured Effect feedback. Crafting is allowed
+  anywhere, costs 3 minutes, consumes mop + knife + duct-tape, and completes
+  the spear objective.
+- Menu, intro, and game share the same styler; colour remains
+  presentation-only.
+- --menu-only keeps the existing menu goldens and parity cases menu-only.
+  --script without it now runs the full game.
+- Python tests for style, renderer, turn loop, crafting, and end-to-end
+  victory/defeat goldens.
+- docs/spec/rendering.md and updates to commands, turn-order, parity, menu,
+  README, and AGENTS.
+
+Deliberately deferred:
+- Neighbor recruitment and the talk command remain dormant. The reachable
+  maximum security rating is 4.
+- Tactical encounter intentions and the multi-action encounter proposal.
+- Java and C++ turn loops, renderer, and colour integration.
 
 ============================================================
 2. UPDATED GAMEPLAY LOOP

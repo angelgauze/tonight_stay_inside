@@ -33,8 +33,9 @@ time during the demo.
 | 11 | **Interactive input and screen clearing are adapters only.** Input is line-based and repaints a single frame; no escape bytes reach scripted output, and both are bypassed entirely for `--script`. | The harness feeds tokens, not keypresses; terminal state must not affect the diff. |
 
 Colour is allowed, but only as hand-written ANSI escape codes gated by
-`--no-color` (and the `NO_COLOR` environment variable). Golden tests always run
-with colour disabled, so colour can never affect parity.
+`--no-color`, `NO_COLOR`, non-TTY output, `TERM=dumb`, `--script`,
+`--dump-sounds`, and `--dump-fsm`. Golden tests always run with colour
+disabled, so colour can never affect parity. See `rendering.md`.
 
 ## The PRNG
 
@@ -84,7 +85,8 @@ catches an implementation bug rather than ratifying one.
 |------|-------------|-------------|
 | `tests/parity/rng.seq` | `python/tools/rng_parity.py` | the parity harness, as the reference |
 | `tests/parity/sounds_<case>.seq` | Python game, `--dump-sounds` | the parity harness, as the reference |
-| `tests/golden/menu_<case>.txt` | Python game, `--script` | the parity harness, as the reference |
+| `tests/golden/menu_<case>.txt` | Python game, `--script --menu-only` | the parity harness, as the reference |
+| `tests/golden/game_<case>.txt` | Python game, `--script` | the Python end-to-end golden test; Java/C++ references once the turn loop is ported |
 | `data/prompts.txt`, `data/menu.txt` | hand-written | all three loaders, as menu data |
 | `tests/parity/dfa.txt` | `--dump-fsm` (Python; Java/C++ pending) | the parity harness once the ports implement `--dump-fsm`; the Neighbor DFA only |
 | `data/commands.dfa` | `python/tools/gen_commands_dfa.py` (later step) | all three command parsers; the command grammar only |
@@ -92,6 +94,11 @@ catches an implementation bug rather than ratifying one.
 `tests/parity/dfa.txt` and `data/commands.dfa` are separate artifacts for
 separate machines: the Neighbor DFA and the command grammar. They must not be
 merged or renamed without an approved specification change.
+
+Menu parity cases pass `--menu-only` so they stop after the selection line.
+Java and C++ accept the flag and ignore it until their turn loops exist. Game
+goldens use `--script` without `--menu-only` and are currently checked by the
+Python test suite only.
 
 **Reference files are only ever regenerated from the Python implementation** —
 `rng.seq`, the `sounds_*.seq` traces, and the `menu_*.txt` golden transcripts.
@@ -128,3 +135,5 @@ on disk".
 7. If it changes the command grammar, regenerate `data/commands.dfa` and review
    the diff. If it changes the Neighbor automaton, regenerate
    `tests/parity/dfa.txt`.
+8. If it changes rendering, update `rendering.md` and regenerate the game
+   goldens with `scripts/parity.sh --write`; keep colour out of them.

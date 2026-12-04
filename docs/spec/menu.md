@@ -2,8 +2,8 @@
 
 The main menu is the first state of the game. It is deliberately dull: a
 prompt-selected, UTF-8 banner plus a two-row list with `Play` and `Exit`.
-It exists to establish the input/output pattern the rest of the game will use
-before the turn loop is written.
+It exists to establish the input/output pattern that the rest of the game
+reuses.
 
 ## Formal definition
 
@@ -20,9 +20,8 @@ F  = { PLAYING, EXIT }
 sound event (see `docs/spec/sound.md`) and one fixed line. `EXIT` ends the
 process. `PLAYING` hands control to the intro and then the turn loop: in an
 interactive run the intro is rendered and waits for one ENTER, and in a
-scripted run the intro is skipped entirely. Until the turn loop exists,
-`PLAYING` is represented by the line `== starting game ==`; that hook is
-replaced by the real game in the next step.
+scripted run the intro is skipped entirely. `--menu-only` stops after the
+selection line, which is how the menu goldens and parity cases stay menu-only.
 
 The menu is data-driven. `data/menu.txt` is the source of truth for the rows;
 `data/prompts.txt` supplies the prompt label; `data/menu_title.txt` supplies the
@@ -67,6 +66,8 @@ Labels come from `data/prompts.txt`, one per line:
 ```
 # <menu-id> <label, may contain spaces>
 main choose option
+intro press enter to begin
+game command
 ```
 
 The menu id is the first whitespace-delimited token; the rest of the line is
@@ -81,6 +82,10 @@ loaders replace U+00A0 with an ordinary space and trim trailing whitespace, but
 keep leading spaces and the block characters. In stream mode (scripts and
 `--dump-sounds`) it is intentionally reprinted on **every** render, including
 after an invalid choice.
+
+When colour is enabled, the banner uses the `title` role, rows use `heading`,
+the prompt uses `prompt`, and menu errors use `error`. Colour is gated exactly
+as in `rendering.md`; it never reaches scripted output.
 
 After the title, each render emits one line per row:
 
@@ -145,10 +150,14 @@ per line, e.g.:
 
 ```
 play
+status
+quit
 ```
 
-Scripted runs never initialise an audio or terminal backend. `--dump-sounds`
-runs the same script with game rendering suppressed and prints the sound-event
-trace instead (`docs/spec/sound.md`); this is what the parity harness diffs.
-Scripted runs also suppress the intro, so no ENTER token is consumed from the
-script.
+Scripted runs never initialise an audio or terminal backend. Without
+`--menu-only`, the menu is followed by the turn loop and the same script feeds
+both. `--menu-only` stops after the selection line, which is how the menu
+goldens and parity harness isolate the menu. `--dump-sounds` runs the script
+with game rendering suppressed and prints the sound-event trace instead
+(`docs/spec/sound.md`); it never enters the turn loop. Scripted runs also
+suppress the intro, so no ENTER token is consumed from the script.

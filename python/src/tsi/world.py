@@ -131,6 +131,11 @@ ITEM_BONUS: Mapping[Item, int] = MappingProxyType(
     {Item.MOP: 2, Item.SPEAR: 5}
 )
 
+# The spear recipe. Crafting consumes every ingredient and creates the spear.
+SPEAR_RECIPE: frozenset[Item] = frozenset(
+    {Item.MOP, Item.KNIFE, Item.DUCT_TAPE}
+)
+
 
 @dataclass(frozen=True)
 class Recruitment:

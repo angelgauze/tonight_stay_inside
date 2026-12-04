@@ -32,6 +32,7 @@ from tsi.world import (
     EXPLORATION_MINUTES,
     ITEM_BONUS,
     ROOM_EXITS,
+    SPEAR_RECIPE,
     VICTORY_RATING,
     Encounter,
     Item,
@@ -58,6 +59,18 @@ class Draw:
 
 
 @dataclass(frozen=True)
+class Effect:
+    """A structured description of what a turn did.
+
+    The engine stays text-free: the renderer maps these values to prose.
+    ``detail`` carries the room or item involved, when there is one.
+    """
+
+    kind: str
+    detail: str | None = None
+
+
+@dataclass(frozen=True)
 class EngineResult:
     """The outcome of one ``Engine.submit`` call.
 
@@ -73,6 +86,7 @@ class EngineResult:
     info: str | None = None
     emitted: tuple[str, ...] = ()
     draws: tuple[Draw, ...] = ()
+    effect: Effect | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +101,7 @@ class _Action:
     symbol: str | None
     suppress_dfa: bool = False
     draws: tuple[Draw, ...] = ()
+    effect: Effect | None = None
 
 
 def _spend(minutes: int, cost: int) -> int:
@@ -231,6 +246,7 @@ class Engine:
         info: str | None = None,
         emitted: tuple[str, ...] = (),
         draws: tuple[Draw, ...] = (),
+        effect: Effect | None = None,
     ) -> EngineResult:
         return EngineResult(
             kind=kind,
@@ -241,6 +257,7 @@ class Engine:
             info=info,
             emitted=emitted,
             draws=draws,
+            effect=effect,
         )
 
     def _apply(self, command: Command) -> EngineResult:
@@ -279,7 +296,10 @@ class Engine:
         self._world = world
         self._dfa_state = state
         return self._result(
-            "turn", emitted=tuple(emitted), draws=tuple(draws)
+            "turn",
+            emitted=tuple(emitted),
+            draws=tuple(draws),
+            effect=resolved.effect,
         )
 
     def _feed(self, state: str, symbol: str, emitted: list[str]) -> str:
@@ -315,6 +335,7 @@ class Engine:
                     ),
                 ),
                 None,
+                effect=Effect("waited"),
             )
         if command.name == "go":
             return self._do_go(command)
@@ -322,6 +343,8 @@ class Engine:
             return self._do_take(command)
         if command.name == "use":
             return self._do_use(command)
+        if command.name == "craft":
+            return self._do_craft(command)
         if command.name == "talk":
             return self._do_talk()
         if command.name == "engage":
@@ -361,10 +384,12 @@ class Engine:
                 ),
                 None,
                 suppress_dfa=True,
+                effect=Effect("encounter_started", room.value),
             )
         return _Action(
             replace(world, player_room=room, minutes_remaining=minutes),
             "PLAYER_NOISE",
+            effect=Effect("moved", room.value),
         )
 
     def _do_take(self, command: Command) -> _Action | str:
@@ -391,6 +416,7 @@ class Engine:
                 ),
             ),
             "PLAYER_NOISE",
+            effect=Effect("took", item.value),
         )
 
     def _do_use(self, command: Command) -> _Action | str:
@@ -438,6 +464,7 @@ class Engine:
                 ),
             ),
             "PLAYER_NOISE",
+            effect=Effect("used_couch"),
         )
 
     def _use_panels(self) -> _Action | str:
@@ -461,6 +488,7 @@ class Engine:
                 ),
             ),
             "PLAYER_NOISE",
+            effect=Effect("used_panels"),
         )
 
     def _use_screwdriver(self) -> _Action | str:
@@ -480,6 +508,28 @@ class Engine:
                 ),
             ),
             "PLAYER_NOISE",
+            effect=Effect("used_screwdriver"),
+        )
+
+    def _do_craft(self, command: Command) -> _Action | str:
+        item = Item(_require_arg(command, "craftable"))
+        world = self._world
+        if item is not Item.SPEAR:
+            return "error: that does not work"
+        if Item.SPEAR in world.inventory:
+            return "error: you already have a spear"
+        if not SPEAR_RECIPE.issubset(world.inventory):
+            return "error: you need a mop, knife, and duct tape"
+        return _Action(
+            replace(
+                world,
+                inventory=(world.inventory - SPEAR_RECIPE) | {Item.SPEAR},
+                minutes_remaining=_spend(
+                    world.minutes_remaining, EXPLORATION_MINUTES
+                ),
+            ),
+            "PLAYER_NOISE",
+            effect=Effect("crafted_spear"),
         )
 
     def _do_talk(self) -> _Action | str:
@@ -514,6 +564,7 @@ class Engine:
                 None,
                 suppress_dfa=True,
                 draws=tuple(draws),
+                effect=Effect("engage_won"),
             )
 
         loss = self._rng.below(3) + 8
@@ -530,6 +581,7 @@ class Engine:
             None,
             suppress_dfa=True,
             draws=tuple(draws),
+            effect=Effect("engage_lost", encounter.origin.value),
         )
 
     def _do_flee(self, command: Command) -> _Action | str:
@@ -556,6 +608,7 @@ class Engine:
             None,
             suppress_dfa=True,
             draws=(Draw("flee", cost),),
+            effect=Effect("fled", room.value),
         )
 
     def _item_bonus(self, world: World) -> int:

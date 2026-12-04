@@ -1,7 +1,8 @@
 """Entry point for the Python build of Tonight, Stay Inside.
 
-Only the menu exists so far; the turn loop is the next step. See
-docs/spec/menu.md and docs/spec/sound.md.
+The menu selects Play or Exit. Play renders the intro on a terminal and then
+runs the turn loop; scripted runs skip the intro. See docs/spec/menu.md,
+docs/spec/turn-order.md, and docs/spec/rendering.md.
 """
 
 from __future__ import annotations
@@ -14,18 +15,44 @@ from pathlib import Path
 # Running this file directly puts python/src/tsi on sys.path, not python/src.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tsi.engine import Engine  # noqa: E402
+from tsi.game import Game  # noqa: E402
 from tsi.menu import Menu, Reader  # noqa: E402
+from tsi.prompt import load_prompts  # noqa: E402
 from tsi.screen import make_clear  # noqa: E402
 from tsi.sound import Sound  # noqa: E402
 from tsi.intro import render_intro  # noqa: E402
+from tsi.style import Styler, color_enabled  # noqa: E402
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
+DEFAULT_SEED = 42
+
+
+def hex_seed(value: str) -> int:
+    try:
+        seed = int(value, 16)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("seed must be hexadecimal") from exc
+    if seed < 0:
+        raise argparse.ArgumentTypeError("seed must be non-negative")
+    return seed
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Tonight, Stay Inside")
-    parser.add_argument("--seed", metavar="HEX", help="PRNG seed (unused by menu)")
+    parser.add_argument(
+        "--seed",
+        metavar="HEX",
+        type=hex_seed,
+        default=DEFAULT_SEED,
+        help="PRNG seed (default: 2a)",
+    )
     parser.add_argument("--script", metavar="FILE", help="read events from a file")
+    parser.add_argument(
+        "--menu-only",
+        action="store_true",
+        help="run the menu and stop (used by menu parity cases)",
+    )
     parser.add_argument("--no-color", action="store_true", help="disable ANSI colour")
     parser.add_argument("--sound", action="store_true", help="force menu audio on")
     parser.add_argument("--no-sound", action="store_true", help="disable menu audio")
@@ -104,15 +131,43 @@ def main(argv: list[str] | None = None) -> int:
         clear = make_clear(game_write)
     # An interactive terminal echoes the line; scripts and pipes do not.
     echo = args.script is not None or not sys.stdin.isatty()
+    styler = Styler(
+        color_enabled(
+            no_color=args.no_color,
+            script=args.script,
+            dump_sounds=args.dump_sounds,
+            dump_fsm=args.dump_fsm,
+        )
+    )
     read = make_reader(args.script)
     menu = Menu.load(
-        data_dir / "menu.txt", game_write, sound, clear=clear, echo=echo
+        data_dir / "menu.txt",
+        game_write,
+        sound,
+        clear=clear,
+        echo=echo,
+        styler=styler,
     )
     action = menu.run(read)
-    if action == "play" and args.script is None and not args.dump_sounds:
-        # Render the placeholder intro scene before the turn loop. Scripted
-        # runs suppress it entirely, so no ENTER token is consumed.
-        render_intro(game_write, read, data_dir, echo=echo)
+    if action == "play" and not args.menu_only and not args.dump_sounds:
+        if args.script is None:
+            # Interactive runs render the intro and wait for one ENTER.
+            render_intro(
+                game_write, read, data_dir, echo=echo, styler=styler
+            )
+        prompts = load_prompts(data_dir / "prompts.txt")
+        if "game" not in prompts:
+            raise ValueError("missing prompt id: game")
+        engine = Engine.from_default(data_dir, seed=args.seed)
+        Game(
+            engine,
+            read,
+            game_write,
+            prompts["game"],
+            styler=styler,
+            clear=clear,
+            echo=echo,
+        ).run()
     if args.dump_sounds:
         sound.dump(emit)
     sys.stdout.buffer.flush()

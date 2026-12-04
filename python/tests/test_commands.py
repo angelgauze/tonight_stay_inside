@@ -86,6 +86,7 @@ def test_shipped_grammar_has_all_commands() -> None:
         "go",
         "inventory",
         "use",
+        "craft",
         "status",
         "wait",
         "talk",
@@ -103,6 +104,7 @@ def test_shipped_vocabularies() -> None:
         ),
         "room": frozenset({"apartment", "laundry", "roof", "reception", "janitor"}),
         "target": frozenset({"door", "window", "ladder"}),
+        "craftable": frozenset({"spear"}),
     }
 
 
@@ -155,6 +157,7 @@ def test_uppercase_vocabulary_word_is_rejected(tmp_path: Path) -> None:
             True,
             "action",
         ),
+        ("craft spear", "craft", (("craftable", "spear"),), True, "action"),
         ("status", "status", (), False, "info"),
         ("wait", "wait", (), True, "action"),
         ("talk", "talk", (), True, "action"),
@@ -163,7 +166,7 @@ def test_uppercase_vocabulary_word_is_rejected(tmp_path: Path) -> None:
         ("quit", "quit", (), False, "quit"),
     ],
 )
-def test_all_twelve_commands_parse(
+def test_all_commands_parse(
     line: str,
     name: str,
     args: tuple[tuple[str, str], ...],

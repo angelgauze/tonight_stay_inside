@@ -14,7 +14,7 @@ The ending check runs when the countdown reaches zero.
 
 | Event | Cost |
 |---|---|
-| Accepted exploration action (`go`, `take`, `use`, `wait`) | 3 minutes |
+| Accepted exploration action (`go`, `take`, `use`, `craft`, `wait`) | 3 minutes |
 | Normal encounter round (`engage`, win or loss) | 1 minute |
 | Flee (`flee <room>`) | 2–3 minutes, total for the round |
 | Lost engagement | 8–10 minutes, total for the round |
@@ -40,7 +40,7 @@ One exploration turn is exactly these steps, in this order:
 |------|--------|-------|
 | 1 | Read one line of input; lex and parse it. | 0 |
 | 2 | Classify it. Informational commands (`help`, `look`, `inventory`, `status`) print their own output and re-prompt; invalid or impossible input re-prompts; `quit` prints `== goodbye ==` and exits. None of these is a turn. Otherwise apply the action to world state and subtract its minutes. | 0 |
-| 3 | Emit the player-action symbol: `PLAYER_NOISE` for `go`, `take`, `use`; nothing for `wait`. | 0 |
+| 3 | Emit the player-action symbol: `PLAYER_NOISE` for `go`, `take`, `use`, `craft`; nothing for `wait`. | 0 |
 | 4 | Emit `TURN_END`. | 0 |
 | 5 | While the current state is `DECIDING`: draw one d6, map it to `ROLL_1` … `ROLL_6`, emit that symbol to δ. | 1 |
 | 6 | If the current state is `PROWLING`: draw one room index and move the Neighbor (see below). | 1 |
@@ -203,14 +203,20 @@ define the prologue frame at minute `0090` and every golden transcript.
   window    secured
   barricades 1
   neighbor  distant
+  security  0/5
+  objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
   ```
 
   `you` is the player's current room. `door` and `window` take the values
   `open`, `secured`, or `barricaded`. `barricades` is the number of usable
   barricade resources that have not yet been installed; taking a resource does
   not decrease it, installing it does. `neighbor` is the observable state
-  described below.
-- A blank line, then the literal prompt `> `, with no trailing newline.
+  described below. `security` is the completed-objective count out of five;
+  `objectives` uses the canonical order `door, window, ladder, spear, neighbor`.
+- A blank line, then the prompt label from `data/prompts.txt` followed by
+  ` > `, with no trailing newline. The shipped game label is `command`, so the
+  visible prompt is `command > `.
+- The building map and encounter panel are specified in `rendering.md`.
 - The Neighbor's *internal* state is hidden from the player. The automaton is
   revealed only by `--dump-fsm`, because the game is about inference.
 
@@ -263,7 +269,8 @@ Every implementation must accept:
 | Flag | Purpose |
 |------|---------|
 | `--seed <hex>` | Set the PRNG seed. Default: `0x000000000000002a` (42), a fixed constant, never the clock. |
-| `--script <file>` | Read commands from a file instead of stdin. |
+| `--script <file>` | Read commands from a file instead of stdin. Runs the menu and then the game. |
+| `--menu-only` | Stop after the menu selection. Used by the menu golden and parity cases. Accepted and ignored by the Java/C++ builds until their turn loops are ported. |
 | `--no-color` | Disable ANSI escapes. Implied when stdout is not a TTY, and by `NO_COLOR`. |
 | `--sound` | Force menu audio on, even with a script. `--no-sound` still wins. |
 | `--no-sound` | Disable menu audio. Implied by `NO_SOUND` and by scripted runs. |
@@ -272,7 +279,8 @@ Every implementation must accept:
 
 Scripted runs suppress the intro entirely: it is neither rendered nor read, so
 no ENTER token is consumed from the script and the first game frame follows
-`== starting game ==` directly.
+`== starting game ==` directly. With `--menu-only`, the program stops after the
+selection line instead.
 
 Without `--script` and `--seed` there is no way to diff three programs, so
 these are not conveniences — they are the test interface.

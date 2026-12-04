@@ -104,6 +104,20 @@ def encounter_world(
     )
 
 
+def carrying(*items: Item, **changes: object) -> World:
+    """Return a world where *items* have been moved into the inventory."""
+
+    base = world_with(**changes)
+    room_items = dict(base.room_items)
+    for item in items:
+        for room, contents in room_items.items():
+            if item in contents:
+                room_items[room] = contents - {item}
+    return replace(
+        base, room_items=room_items, inventory=frozenset(items)
+    )
+
+
 def drive_to_gone(engine: Engine) -> None:
     for _ in range(6):
         result = engine.submit("wait")
@@ -744,6 +758,69 @@ def test_use_with_a_wrong_pair_is_rejected(line: str) -> None:
     result = engine.submit(line)
     assert result.kind == "rejected"
     assert result.message == "error: that does not work"
+
+
+# --- crafting ---------------------------------------------------------------
+
+
+def test_craft_spear_consumes_the_ingredients() -> None:
+    world = carrying(Item.MOP, Item.KNIFE, Item.DUCT_TAPE)
+    engine = make_engine(world=world)
+
+    result = engine.submit("craft spear")
+
+    assert result.kind == "turn"
+    assert result.effect is not None
+    assert result.effect.kind == "crafted_spear"
+    assert engine.world.inventory == frozenset({Item.SPEAR})
+    assert engine.world.minutes_remaining == (
+        START_MINUTES - EXPLORATION_MINUTES
+    )
+    assert result.emitted[0] == "PLAYER_NOISE"
+    assert Objective.SPEAR_BUILT in engine.world.objectives
+    assert engine.world.security_rating == 1
+
+
+def test_craft_spear_requires_every_ingredient() -> None:
+    world = carrying(Item.MOP, Item.KNIFE)
+    engine = make_engine(world=world)
+
+    result = engine.submit("craft spear")
+
+    assert result.kind == "rejected"
+    assert result.message == (
+        "error: you need a mop, knife, and duct tape"
+    )
+    assert engine.world.inventory == frozenset({Item.MOP, Item.KNIFE})
+    assert engine.world.minutes_remaining == START_MINUTES
+    assert engine.draw_count == 0
+
+
+def test_craft_spear_rejects_an_existing_spear() -> None:
+    world = carrying(
+        Item.SPEAR, Item.MOP, Item.KNIFE, Item.DUCT_TAPE
+    )
+    engine = make_engine(world=world)
+
+    result = engine.submit("craft spear")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: you already have a spear"
+    assert engine.world.minutes_remaining == START_MINUTES
+
+
+def test_craft_spear_is_blocked_during_an_encounter() -> None:
+    world = encounter_world(Item.MOP, Item.KNIFE, Item.DUCT_TAPE)
+    engine = make_engine(world=world, dfa_state="PROWLING")
+
+    result = engine.submit("craft spear")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: deal with the neighbor first"
+    assert engine.world.inventory == frozenset(
+        {Item.MOP, Item.KNIFE, Item.DUCT_TAPE}
+    )
+    assert engine.draw_count == 0
 
 
 # --- talking (dormant) ------------------------------------------------------

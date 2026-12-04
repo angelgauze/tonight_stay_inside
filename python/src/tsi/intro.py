@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Tuple
 
 from tsi.prompt import Prompt, Reader, Writer, load_prompts
+from tsi.style import PLAIN, Styler
 
 
 def _load_intro(data_dir: Path) -> Tuple[str, ...]:
@@ -54,6 +55,7 @@ def render_intro(
     read: Reader,
     data_dir: Path,
     echo: bool = True,
+    styler: Styler = PLAIN,
 ) -> str | None:
     """Render the intro scene and read exactly one ENTER.
 
@@ -64,10 +66,13 @@ def render_intro(
     """
 
     for line in _load_intro(data_dir):
+        if line and line == line.lstrip():
+            line = styler.paint("heading", line)
         write(line + "\n")
 
     prompts = load_prompts(data_dir / "prompts.txt")
     if "intro" not in prompts:
         raise ValueError("missing prompt id: intro")
 
-    return Prompt(write, read).ask(prompts["intro"], echo)
+    label = styler.paint("prompt", prompts["intro"])
+    return Prompt(write, read).ask(label, echo)

@@ -23,26 +23,26 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Main menu | Python prompt-driven; Java/C++ still arrow-based (port pending) |
 | Reusable prompt | done, label from `data/prompts.txt` |
 | Menu sounds | Python done; Java/C++ pending port |
-| Python reference game | menu + intro + engine with encounters and endings; turn loop/renderer not started |
+| Python reference game | playable: menu, intro, turn loop, renderer, encounters, endings, colour |
 | Java port | PRNG + menu |
 | C++ port | PRNG + menu |
 | Command lexer (DFA) | done (Python) |
-| Game engine (Phase 5) | minutes countdown, occupied-room encounters, d20 checks, ending policy; crafting/recruitment dormant |
+| Game engine (Phase 5) | minutes countdown, occupied-room encounters, d20 checks, ending policy; crafting implemented, recruitment dormant |
 | `--dump-fsm` | Python done; `tests/parity/dfa.txt` committed |
-| Golden transcripts | menu cases committed; 4 of 5 stale after the intro change; game cases not started |
-| Phase 0 game contract | specified in `docs/spec/`; not implemented |
+| Golden transcripts | menu cases and full-game victory/defeat cases committed |
+| Phase 0 game contract | implemented in Python; Java/C++ ports pending |
 
 ## Layout
 
 ```
-docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  menu.md  sound.md
+docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  rendering.md  menu.md  sound.md
 data/             commands.txt  neighbor.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt  intro.txt
-python/           src/tsi/{rng,fsm,commands,world,engine,menu,prompt,screen,sound,intro,main}.py   tools/   tests/
+python/           src/tsi/{rng,fsm,commands,world,engine,style,render,game,menu,prompt,screen,sound,intro,main}.py   tools/   tests/
 java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/README.md
 cpp/              src/{rng,menu,prompt,sound}.*  src/main.cpp  vendor/miniaudio.h  CMakeLists.txt
 scripts/          parity.sh
 tests/parity/     rng.seq  dfa.txt  sounds_*.seq   committed reference output
-tests/golden/     menu_*.script  menu_*.txt   committed menu transcripts
+tests/golden/     menu_*.script  menu_*.txt  game_*.script  game_*.txt   committed transcripts
 ```
 
 ## Requirements
@@ -91,18 +91,37 @@ cmake -S cpp -B cpp/build && cmake --build cpp/build && ./cpp/build/tsi_game
 ```
 
 The Java command needs the JLine jars in `java/vendor/` first; they are not
-committed.
+committed. Only the Python build reaches the turn loop today; Java and C++ are
+still menu-only.
+
+Run a scripted full game:
+
+```
+python3 python/src/tsi/main.py --script tests/golden/game_victory.script --no-sound
+```
+
+Run only the menu (the menu goldens and parity cases use this):
+
+```
+python3 python/src/tsi/main.py --script tests/golden/menu_play.script --no-sound --menu-only
+```
 
 Run a scripted menu session with the sound trace:
 
 ```
-python3 python/src/tsi/main.py --script tests/golden/menu_play.script --dump-sounds
+python3 python/src/tsi/main.py --script tests/golden/menu_play.script --dump-sounds --no-sound
 ```
 
-Check that all three languages agree:
+Check that all three languages agree on the shared menu and RNG surfaces:
 
 ```
 scripts/parity.sh
+```
+
+Regenerate the Python references after an intentional change:
+
+```
+scripts/parity.sh --write
 ```
 
 ## Why three languages
@@ -133,6 +152,7 @@ Each of those is documented where it is enforced.
 | `docs/spec/fsm.md` | The Neighbor automaton, formally, and the rules that keep it a DFA |
 | `docs/spec/commands.md` | The command lexer and grammar automaton |
 | `docs/spec/turn-order.md` | Turn pipeline, RNG draw schedule, rendering, `--dump-fsm` |
+| `docs/spec/rendering.md` | Frame layout, map, status, effects, encounter panel, colour, script flags |
 | `docs/spec/menu.md` | The main menu state, prompt component, line input, and scripted input |
 | `docs/spec/sound.md` | Menu sound events, data format, and backend rules |
 
@@ -140,8 +160,10 @@ Each of those is documented where it is enforced.
 
 - The transition table is a **draft**: total and reachable, but not balanced or
   playtested.
-- Crafting the spear and recruiting the Neighbor are specified but dormant; the
-  `talk` command always re-prompts and no command builds a spear.
+- Recruiting the Neighbor is specified but dormant; the `talk` command always
+  re-prompts. Crafting the spear is implemented.
+- Only the Python build has the turn loop; Java and C++ are menu-only until
+  they are ported.
 - Desktop only. Keyboard only. UTF-8 output; the menu banner uses block characters and needs a UTF-8 terminal. Scripted runs are silent.
 - The banner is 146 columns wide and will wrap in narrow terminals.
 - Enter on an empty line only re-shows the prompt; type a row's number or label. See `docs/spec/menu.md`.

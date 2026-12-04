@@ -51,9 +51,9 @@ Completing tasks raises the apartment's security. The player needs at least 3 co
 4. **Build a weapon** - Combine a mop, kitchen knife, and duct tape to create a spear.
 5. **Recruit the neighbor** - Win an engagement with the bad neighbor, then talk them down five times with the `talk` command.
 
-Phase 5 implements tasks 1–3. Task 4 (crafting) and task 5 (recruitment) are
-specified but dormant: the spear and `talk` remain reserved, and the reachable
-maximum security rating is 4.
+Phase 6 implements tasks 1–4, including spear crafting. Task 5 (recruitment)
+remains specified but dormant: the `talk` command stays reserved, and the
+reachable maximum security rating is 4.
 
 ## Bad Neighbor NPC
 
@@ -81,6 +81,7 @@ The player interacts through typed prompt commands:
 | `go` | `go <room>` | 3 min |
 | `inventory` | `inventory` | no |
 | `use` | `use <item> on <target>` | 3 min |
+| `craft` | `craft <craftable>` | 3 min |
 | `status` | `status` | no |
 | `wait` | `wait` | 3 min |
 | `talk` | `talk` | no (dormant) |

@@ -51,6 +51,10 @@ public final class Main {
                     ignoredSeed = args[i];
                 }
                 case "--no-color" -> ignoredNoColor = true;
+                case "--menu-only" -> {
+                    // Accepted for command-line parity; the Java build is
+                    // menu-only until the game loop is ported.
+                }
                 case "--sound" -> forceSound = true;
                 case "--no-sound" -> noSound = true;
                 case "--dump-sounds" -> dumpSounds = true;

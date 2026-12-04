@@ -50,6 +50,7 @@ take <item>
 go <room>
 inventory
 use <item> on <target>
+craft <craftable>
 status
 wait
 talk
@@ -58,20 +59,22 @@ flee <room>
 quit
 ```
 
-Slot types are `surface`, `item`, `room`, `target`. Each slot has a fixed
-vocabulary, also in that file:
+Slot types are `surface`, `item`, `room`, `target`, and `craftable`. Each slot
+has a fixed vocabulary, also in that file:
 
 ```
 @surface    door window
 @item       couch panels mop knife duct-tape screwdriver spear
 @room       apartment laundry roof reception janitor
 @target     door window ladder
+@craftable  spear
 ```
 
 `@target` is the union the `use` command can address: the two surfaces and the
 roof ladder. The Neighbor is not a `use` target. `@surface` is reserved for
-future surface actions. Slot words are single `WORD` tokens, so multi-word
-names are hyphenated (`duct-tape`).
+future surface actions. `@craftable` is the set of recipes `craft` accepts.
+Slot words are single `WORD` tokens, so multi-word names are hyphenated
+(`duct-tape`).
 
 The declaration compiles to a DFA whose alphabet is `{WORD, INT, END}` plus
 the *match outcome* of each slot. Concretely, build a trie over the keyword
@@ -109,6 +112,7 @@ no optional arguments and no repetition. Time is measured in minutes; see
 | `go` | `go <room>` | 3 min | `PLAYER_NOISE` |
 | `inventory` | `inventory` | no | — |
 | `use` | `use <item> on <target>` | 3 min | `PLAYER_NOISE` |
+| `craft` | `craft <craftable>` | 3 min | `PLAYER_NOISE` |
 | `status` | `status` | no | — |
 | `wait` | `wait` | 3 min | — (only `TURN_END`) |
 | `talk` | `talk` | no (dormant) | — |
@@ -119,12 +123,12 @@ no optional arguments and no repetition. Time is measured in minutes; see
 Informational commands (`help`, `look`, `inventory`, `status`) print their own
 output and re-prompt. They do not render a frame, so the one-frame-per-turn
 rule in `turn-order.md` still holds. `status` prints only the status block —
-the `you` / `door` / `window` / `barricades` / `neighbor` lines — without the
-frame header, any other frame content, or a second prompt. `quit` prints
-`== goodbye ==` and ends the run.
+the `you` / `door` / `window` / `barricades` / `neighbor` / `security` /
+`objectives` lines — without the frame header, any other frame content, or a
+second prompt. `quit` prints `== goodbye ==` and ends the run.
 
 `talk` is declared in the grammar so `data/commands.dfa` stays stable, but
-recruitment is **dormant** in Phase 5. `talk` always re-prompts and consumes no
+recruitment is **dormant** in Phase 6. `talk` always re-prompts and consumes no
 time. The `Recruitment` data structure and `Objective.NEIGHBOR_RECRUITED` are
 reserved for a later phase.
 
@@ -138,8 +142,20 @@ The exploration `use` pairs are:
 | `use panels on window` | Sets the window to `barricaded`, consumes the panels and one barricade resource. The panels must be carried. |
 | `use screwdriver on ladder` | Sets the ladder to `broken`. The screwdriver is a tool and is **not** consumed. |
 
-Crafting is not implemented yet. The spear is a valid item and is worth a
-security point when carried, but there is no command that creates one.
+Crafting is the fourth security objective. `craft spear`:
+
+- requires the mop, kitchen knife, and duct tape in the inventory;
+- consumes all three ingredients and adds the spear;
+- costs 3 minutes and emits `PLAYER_NOISE`;
+- works in any room;
+- completes `Objective.SPEAR_BUILT` once, raising the security rating by 1;
+- rejects a second spear and never lets the same objective score twice.
+
+The spear is worth `+5` in an engagement, and the existing rule still applies:
+only the highest carried item bonus counts.
+
+Recruitment remains dormant, so the reachable maximum security rating is 4:
+door, window, ladder, and spear. The victory threshold remains 3.
 
 ## Encounter commands
 
@@ -233,6 +249,9 @@ active. Like a syntax error it re-prompts and consumes no time.
 | `use` the screwdriver on a broken ladder | `error: the ladder is already broken` |
 | `use` with no barricade resources | `error: you have no barricade materials` |
 | `use` an unsupported item/target pair | `error: that does not work` |
+| `craft` without every ingredient | `error: you need a mop, knife, and duct tape` |
+| `craft` a spear while already carrying one | `error: you already have a spear` |
+| `craft` an unsupported recipe | `error: that does not work` |
 | `talk` with no Neighbor in the room | `error: there is no one to talk to` |
 | `talk` with the Neighbor present (dormant) | `error: you cannot talk right now` |
 | any gameplay command during an encounter, except `engage`/`flee` | `error: deal with the neighbor first` |

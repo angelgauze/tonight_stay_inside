@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from tsi.prompt import Prompt, Reader, Writer, load_prompts
+from tsi.style import PLAIN, Styler
 
 if TYPE_CHECKING:
     from tsi.sound import Sound
@@ -57,12 +58,14 @@ class Menu:
         sound: Sound,
         clear: Callable[[], None] | None = None,
         echo: bool = True,
+        styler: Styler = PLAIN,
     ) -> None:
         self.items = items
         self.title = title
         self.prompt_label = prompt_label
         self.write = write
         self.sound = sound
+        self.styler = styler
         # Interactive runs pass a callback that erases the previous frame.
         # Scripted runs leave it None so their output stays byte-identical.
         self.clear = clear
@@ -78,6 +81,7 @@ class Menu:
         sound: Sound,
         clear: Callable[[], None] | None = None,
         echo: bool = True,
+        styler: Styler = PLAIN,
     ) -> Menu:
         items: list[MenuItem] = []
         seen: set[str] = set()
@@ -113,7 +117,9 @@ class Menu:
         prompts = load_prompts(path.with_name("prompts.txt"))
         if "main" not in prompts:
             raise ValueError("missing prompt id: main")
-        return cls(items, title, prompts["main"], write, sound, clear, echo)
+        return cls(
+            items, title, prompts["main"], write, sound, clear, echo, styler
+        )
 
     def run(self, read: Reader) -> str:
         """Run the menu loop; return the selected action."""
@@ -142,17 +148,21 @@ class Menu:
         if self.clear is not None:
             self.clear()
         for line in self.title:
-            self.emit(line)
+            self.emit(self.styler.paint("title", line))
         for item in self.items:
-            self.emit(item.key + " " + item.label)
+            self.emit(
+                self.styler.paint("heading", item.key + " " + item.label)
+            )
         if self.error is not None:
-            self.emit(self.error)
+            self.emit(self.styler.paint("error", self.error))
             self.error = None
 
     def reject(self) -> None:
         self.sound.play("menu_error")
         if self.clear is None:
-            self.emit("error: invalid menu choice")
+            self.emit(
+                self.styler.paint("error", "error: invalid menu choice")
+            )
         else:
             # Screen runs paint the error inside the single visible frame.
             self.error = "error: invalid menu choice"
@@ -160,15 +170,15 @@ class Menu:
 
     def choose_exit(self) -> str:
         self.sound.play("menu_exit")
-        self.emit("== goodbye ==")
+        self.emit(self.styler.paint("muted", "== goodbye =="))
         return "exit"
 
     def choose(self, index: int) -> str:
         item = self.items[index]
         if item.action == "play":
             self.sound.play("menu_play")
-            self.emit("== starting game ==")
+            self.emit(self.styler.paint("success", "== starting game =="))
         else:
             self.sound.play("menu_exit")
-            self.emit("== goodbye ==")
+            self.emit(self.styler.paint("muted", "== goodbye =="))
         return item.action
