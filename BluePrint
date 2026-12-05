@@ -70,16 +70,33 @@ and eliminate the dangerous entity.
 
  [Next Line] The Grining Maniac makes their way into your apartment.
 
- (If Win condition => 3) Then suddenly a police a helicopter shows up and 
-
-  
+ (If Win condition => 3) [Win] Then suddenly a police a helicopter shows up and guns down the intruder. Despite it all you survived!
 
   4. Spear
 
-  
+  (If Unarmed) It dashes towards you in a frenzy.
+
+  (If armed with spear) [Win condition +1] As it dashes towards you til it comes to halt as you fend it off with your spear till it knocks it out of your hands.
+
+  (If Win condition => 3) [Win} Then suddenly a police a helicopter shows up and guns down the intruder. Despite it all you survived!
 
   5. Neighbor
 
+  (If Player is alone) With nowhere else to run the Grining Maniac back you into a corner.
+
+  (If the Neighbor is present) As you run away your neighbor ends up as collateral to the Grining Maniac, buying you some time before it looks back to you once your neighbor has been disposed of.
+
+  (If Win condition => 3) [Win} Then suddenly a police a helicopter shows up and guns down the intruder. Despite it all you survived!
+
+  (If Win condition < 3) It caves your head in.
+
+  (If Win condition = 0) But not before you hear a distant siren.
+
+  (If Win condition = 1) But not before you hear a distant chopper.
+
+  (If Win condition = 2) But not before you see a distant chopper.
+
+  (If Win condition = 3) But not before you see a chopper gun down your killer.
 
 3. The Bad Neighbor
 
