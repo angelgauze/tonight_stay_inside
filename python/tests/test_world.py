@@ -37,8 +37,8 @@ def test_room_items_mapping_is_complete_and_immutable() -> None:
         Room.APARTMENT: frozenset({Item.COUCH}),
         Room.LAUNDRY: frozenset({Item.PANELS}),
         Room.ROOF: frozenset({Item.SCREWDRIVER}),
-        Room.RECEPTION: frozenset({Item.MOP}),
-        Room.JANITOR: frozenset({Item.KNIFE, Item.DUCT_TAPE}),
+        Room.RECEPTION: frozenset({Item.KNIFE, Item.DUCT_TAPE}),
+        Room.JANITOR: frozenset({Item.MOP}),
     }
     assert all(isinstance(items, frozenset) for items in ROOM_ITEMS.values())
     with pytest.raises(TypeError):
@@ -87,27 +87,27 @@ def test_room_items_are_copied_from_mutable_input() -> None:
 def test_item_can_move_from_a_room_to_inventory() -> None:
     before = initial_world()
     room_items = dict(before.room_items)
-    room_items[Room.RECEPTION] = room_items[Room.RECEPTION] - {Item.MOP}
+    room_items[Room.RECEPTION] = room_items[Room.RECEPTION] - {Item.KNIFE}
     after = replace(
         before,
         room_items=room_items,
-        inventory=before.inventory | {Item.MOP},
+        inventory=before.inventory | {Item.KNIFE},
     )
-    assert Item.MOP not in after.room_items[Room.RECEPTION]
-    assert Item.MOP in after.inventory
+    assert Item.KNIFE not in after.room_items[Room.RECEPTION]
+    assert Item.KNIFE in after.inventory
 
 
 def test_original_world_is_unchanged_after_moving_an_item() -> None:
     before = initial_world()
     room_items = dict(before.room_items)
-    room_items[Room.RECEPTION] = room_items[Room.RECEPTION] - {Item.MOP}
+    room_items[Room.RECEPTION] = room_items[Room.RECEPTION] - {Item.KNIFE}
     after = replace(
         before,
         room_items=room_items,
-        inventory=before.inventory | {Item.MOP},
+        inventory=before.inventory | {Item.KNIFE},
     )
-    assert Item.MOP in before.room_items[Room.RECEPTION]
-    assert Item.MOP not in before.inventory
+    assert Item.KNIFE in before.room_items[Room.RECEPTION]
+    assert Item.KNIFE not in before.inventory
     assert before != after
 
 

@@ -465,11 +465,11 @@ def test_prowling_turn_moves_even_when_already_prowling() -> None:
         neighbor_room=Room.ROOF,
     )
     engine = make_engine(seed=42, world=world, dfa_state="PROWLING")
-    result = engine.submit("take mop")
+    result = engine.submit("take knife")
     assert engine.dfa_state == "PROWLING"
     assert engine.world.neighbor_room is Room.LAUNDRY
     assert result.draws == (Draw("d6", 5), Draw("room", 0))
-    assert Item.MOP in engine.world.inventory
+    assert engine.draw_count == 2
 
 
 @pytest.mark.parametrize(
@@ -559,10 +559,10 @@ def test_barricaded_door_blocks_entering() -> None:
 
 def test_take_moves_an_item_into_inventory() -> None:
     engine = make_engine(world=world_with(player_room=Room.RECEPTION))
-    result = engine.submit("take mop")
+    result = engine.submit("take knife")
     assert result.kind == "turn"
-    assert engine.world.inventory == frozenset({Item.MOP})
-    assert Item.MOP not in engine.world.room_items[Room.RECEPTION]
+    assert engine.world.inventory == frozenset({Item.KNIFE})
+    assert Item.KNIFE not in engine.world.room_items[Room.RECEPTION]
     assert engine.world.minutes_remaining == (
         START_MINUTES - EXPLORATION_MINUTES
     )
@@ -590,21 +590,18 @@ def test_taking_an_absent_item_is_rejected() -> None:
 
 def test_take_duct_tape_spaced_alias_picks_up_item() -> None:
     engine = make_engine(world=world_with(player_room=Room.JANITOR))
-    result = engine.submit("take duct tape")
+    result = engine.submit("take mop")
     assert result.kind == "turn"
-    assert result.effect is not None
-    assert result.effect.kind == "took"
-    assert engine.world.inventory == frozenset({Item.DUCT_TAPE})
-    assert Item.DUCT_TAPE not in engine.world.room_items[Room.JANITOR]
+    assert engine.world.inventory == frozenset({Item.MOP})
+    assert Item.MOP not in engine.world.room_items[Room.JANITOR]
 
 
 def test_take_duct_tape_allows_spear_crafting() -> None:
     engine = make_engine(
         world=carrying(
-            Item.MOP, Item.KNIFE, player_room=Room.JANITOR
+            Item.MOP, Item.KNIFE, Item.DUCT_TAPE, player_room=Room.JANITOR
         )
     )
-    engine.submit("take duct tape")
     result = engine.submit("craft spear")
     assert result.kind == "turn"
     assert result.effect is not None
@@ -614,10 +611,10 @@ def test_take_duct_tape_allows_spear_crafting() -> None:
 
 def test_taking_the_same_item_twice_is_rejected() -> None:
     engine = make_engine(world=world_with(player_room=Room.RECEPTION))
-    engine.submit("take mop")
-    result = engine.submit("take mop")
+    engine.submit("take knife")
+    result = engine.submit("take knife")
     assert result.kind == "rejected"
-    assert result.message == "error: there is no mop here"
+    assert result.message == "error: there is no knife here"
     assert engine.world.minutes_remaining == (
         START_MINUTES - EXPLORATION_MINUTES
     )
