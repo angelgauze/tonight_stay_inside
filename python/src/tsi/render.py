@@ -195,6 +195,13 @@ def _cell(text: str, width: int, styler: Styler) -> str:
     return styler.paint("heading", padded)
 
 
+def _left_cell(text: str, width: int, styler: Styler) -> str:
+    padded = f"{text:<{width}}"
+    padded = padded.replace("@", styler.paint("player", "@"))
+    padded = padded.replace("0^0", styler.paint("neighbor", "0^0"))
+    return styler.paint("heading", padded)
+
+
 def map_lines(world: World, dfa_state: str, styler: Styler) -> tuple[str, ...]:
     """Render the building floor plan with the player and Neighbor markers."""
 
@@ -208,11 +215,8 @@ def map_lines(world: World, dfa_state: str, styler: Styler) -> tuple[str, ...]:
         20,
         styler,
     )
-    roof = _cell(
-        "Roof" + _room_markers(Room.ROOF, world, dfa_state),
-        10,
-        styler,
-    )
+    roof_text = "Roof" + _room_markers(Room.ROOF, world, dfa_state)
+    roof = _left_cell(roof_text, 7, styler)
     reception = _cell(
         "Reception" + _room_markers(Room.RECEPTION, world, dfa_state),
         15,
@@ -248,8 +252,8 @@ def map_lines(world: World, dfa_state: str, styler: Styler) -> tuple[str, ...]:
         + apartment
         + muted("|" + " " * 5 + "|")
     )
-    roof_prefix = " ___________\\  _  "
-    roof_suffix = "   " + "_" * 33 + "   |"
+    roof_prefix = " ___________\\  _ "
+    roof_suffix = "_  \\" + "_" * 33 + "      |"
     bottom_label = (
         muted("|")
         + reception
@@ -270,16 +274,16 @@ def map_lines(world: World, dfa_state: str, styler: Styler) -> tuple[str, ...]:
     )
     bottom_border = (
         "|__]____________|______|"
-        + " " * 16
+        + "_" * 16
         + "|"
-        + " " * 20
+        + "_" * 20
         + "|"
-        + " " * 5
+        + "_" * 5
         + "|"
     )
 
     return (
-        muted(" " * 54 + "______"),
+        muted(" " * 54 + " ______"),
         muted("_" * 54 + "/_|||||_______"),
         muted(top_machine),
         muted(top_blank),
@@ -287,7 +291,7 @@ def map_lines(world: World, dfa_state: str, styler: Styler) -> tuple[str, ...]:
         muted(top_blank),
         muted(
             "|___\\_/____\\ __________|________________|"
-            "________\\  ________|      |"
+            "________\\  _________|     |"
         ),
         muted(" " * 67 + "|"),
         muted(roof_prefix) + roof + muted(roof_suffix),
