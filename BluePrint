@@ -66,7 +66,11 @@ and eliminate the dangerous entity.
  3. Window
  (If Window is uncovered) With its hammer it smashes your window with little effort
 
- (If Window is barricaded) it wails at your barricade till the screws give out
+ (If Window is barricaded) [Win condition +1] it wails at your barricade till the screws give out
+
+ [Next Line] The Grining Maniac makes their way into your apartment.
+
+ (If Win condition => 3) Then suddenly a police a helicopter shows up and 
 
   
 
