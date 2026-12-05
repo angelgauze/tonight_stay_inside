@@ -27,66 +27,66 @@ ___________\   _ Roof	 _________________________\     ____	   |
 
   Task:
 
-  1.Blocking the door with their couch, This the simplist task that the player can achive however they cannot exit their apartment while their door is blocked so this task would have to be done
+  1. Blocking the door with the couch; This is the simplist task that the player can achive however they cannot exit their apartment while their door is blocked so this task would have to be done
   last.
 
-  2. Barricading the window, This is done by obtaining the metal panels from the Laundry and screwing them to your window.
+  2. Barricading the window; This is done by obtaining the metal panels from the Laundry and attaching them to your window.
 
-  3. Breaking the Fire Escape, This is done by unscrewing the ladder on the roof that leads to your apartment.
+  3. Breaking the Fire Escape; This is done by unscrewing the ladder on the roof that leads to your apartment.
 
-  4. Building a weapon, The player must a combine a Mop, Kitchen Knife, and Duck Tape to create a spear.
+  4. Building a weapon; The player must a combine a Mop, Knife, and Duck Tape to create a spear.
 
-  5. Recruiting the Neighbor, Win an engagement with the neighbor and spend the time to talk them down 5 time.
+  5. Recruiting the Neighbor; Win an engagement with the neighbor and persuade them as your ally.
 
-When the [time] runs out the ending sequence will play where the game check which task have been done in order with at least 3 task completed to win the game in which the police will arrive 
+When the [time] runs out the ending sequence will play where the game checks which task have been done in order, with at least 3 tasks completed to win the game in which the police will arrive 
 and eliminate the dangerous entity.
 
 [ending sequence]
 
  1. Door
- (If player is outside of the apartment) You begin to loud but distant footsteps, ITS HIM! you bolt towards your apartment and hold the door back for dear life, the struggle goes on for a
+ (If player is outside of the apartment) You begin to hear loud but distant footsteps... ITS HIM! You bolt towards your apartment and hold the door back for dear life, the struggle goes on for a
  few minutes before you sense it leave.
 
- (If player is inside of the apartment but didn't block the door) You hear a creak at the door and without thinking run over to hold it down but not before catching a glimpse of a smile. 
+ (If player is inside of the apartment but didn't block the door) You hear a creak at the door. And without thinking, you run over to hold it down but not before catching a glimpse of a smile. 
  The two of you fight over the door in a tug of war before you feel the door shut and for a moment you think it gave up.
 
- (If the Door is blocked) [Win condition + 1] You hear The turning of a door knob, your front door knob to be specific and you instictively cover your mouth in hopes that whatever it is will think no one's home
- and leave. With the couch and blocking the door it goes at it for a while with a few breaks in between till it seemingly gives up.
+ (If the Door is blocked) [Win condition + 1] You hear the turning of a door knob, your front door to be specific, and you instictively cover your mouth in hopes that whatever it is will think no one's home
+ and leave. With the couch blocking the door, it goes at it for a while with a few breaks in between till it seemingly gives up.
 
- [Next Line] For a moment you breath a sigh of releaf until...
+ [Next Line] For a moment you breath a sigh of relief until...
 
  2. Fire Escape
- (If Fire Escape is present) You hear something going down the fire escape you turn around and see...
+ (If Fire Escape is present) You hear something going down the fire escape, you turn around and see...
 
- (If Fire Escape is Destroyed) [Win condition +1] You hear a load thud, and as you turn around you see that it didn't quite stick the landing but fall off either. It strugles a bit to climb back up but
+ (If Fire Escape is destroyed) [Win condition +1] You hear a loud thud, and as you turn around you see that it didn't quite stick the landing but didn't fall off either. It struggles a bit to climb back up but
  eventually it regains its footing.
 
- [Next Line] A Grining Maniac right outside your window brandishing a hammer.
+ [Next Line] A Grinning Maniac right outside your window brandishing a hammer.
 
  3. Window
  (If Window is uncovered) With its hammer it smashes your window with little effort
 
  (If Window is barricaded) [Win condition +1] it wails at your barricade till the screws give out
 
- [Next Line] The Grining Maniac makes their way into your apartment.
+ [Next Line] The Grinning Maniac makes their way into your apartment.
 
- (If Win condition => 3) [Win] Then suddenly a police a helicopter shows up and guns down the intruder. Despite it all you survived!
+ (If Win condition >= 3) [Win] Then suddenly a police helicopter shows up and guns down the intruder. Despite it all, you survived!
 
   4. Spear
 
   (If Unarmed) It dashes towards you in a frenzy.
 
-  (If armed with spear) [Win condition +1] As it dashes towards you til it comes to halt as you fend it off with your spear till it knocks it out of your hands.
+  (If armed with spear) [Win condition +1] As it dashes towards you, it comes to a halt as you fend it off with your spear till it knocks it out of your hands.
 
-  (If Win condition => 3) [Win} Then suddenly a police a helicopter shows up and guns down the intruder. Despite it all you survived!
+  (If Win condition => 3) [Win} Then suddenly a police a helicopter shows up and guns down the intruder. Despite it all, you survived!
 
   5. Neighbor
 
-  (If Player is alone) With nowhere else to run the Grining Maniac back you into a corner.
+  (If Player is alone) With nowhere else to run, the Grinning Maniac backs you into a corner.
 
-  (If the Neighbor is present) As you run away your neighbor ends up as collateral to the Grining Maniac, buying you some time before it looks back to you once your neighbor has been disposed of.
+  (If the Neighbor is present) As you run away, your neighbor ends up as collateral to the Grinning Maniac, buying you some time before it looks back to you once your neighbor has been disposed of.
 
-  (If Win condition => 3) [Win} Then suddenly a police a helicopter shows up and guns down the intruder. Despite it all you survived!
+  (If Win condition => 3) [Win} Then suddenly a police a helicopter shows up and guns down the intruder. Despite it all, you survived!
 
   (If Win condition < 3) It caves your head in.
 
@@ -98,10 +98,10 @@ and eliminate the dangerous entity.
 
   (If Win condition = 3) But not before you see a chopper gun down your killer.
 
-3. The Bad Neighbor
+The Bad Neighbor
 
-Through out the game the player will encounter an enemy npc that acts on their own. The bad neighbor will randomly go from room to room, represented by a "0^0" on the map and whenever the 
-player does an action that cost time.
+Throughout the game the player will encounter an enemy NPC that acts on their own. The bad neighbor will randomly go from room to room, represented by a "0^0" on the map and whenever the 
+player does an action, it costs time.
 
 If the player decides to go to a room that the bad neighbor is at then the player will be given 2 options, 'flee' which will let the player choose a different room to go to or 'engage'.
 engage will have the player roll a random number from 1 to 20 in order to force the bad neighbor out of the room so that the player can do whatever they needed to do in that room, the player
