@@ -1,6 +1,17 @@
 # Tonight, Stay Inside - Intro
 # Intro scene data-driven for parity across languages.
 
+           _____________________________
+           |███████████████████████████|       
+           |███████████▒▒▒▒████████████|                                  
+           |██████████▒▒▒▒▒▒███████████|
+           |███████████▒▒▒▒████████████|
+           |████████████▒▒█████████████|
+           |██████████▒▒▒▒▒▒███████████|
+           -----------------------------
+           |  o o    =      =   0 0 0  |                    
+           |___________________________|
+
 # The player watches TV when an emergency broadcast reports an aggressive entity
 # ravaging a secluded neighborhood.
 Tonight was looking to be another end to a good day until you heard the TV blaring.
