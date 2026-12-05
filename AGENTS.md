@@ -49,7 +49,7 @@ Completing tasks raises the apartment's security. The player needs at least 3 co
 2. **Barricade the window** - Obtain metal panels from the Laundry and screw them onto the apartment window.
 3. **Break the fire escape** - Unscrew the ladder on the roof that leads to the apartment.
 4. **Build a weapon** - Combine a mop, kitchen knife, and duct tape to create a spear.
-5. **Recruit the neighbor** - Win an engagement with the bad neighbor, then talk them down five times with the `talk` command.
+5. **Recruit the neighbor** - Win an engagement with the bad neighbor, then talk them down five times with the `talk` command. A recruited neighbor moves into the apartment and stays there for the rest of the run.
 
 Phase 6 implements all five tasks, including spear crafting and recruitment.
 Recruitment uses a separate dialogue DFA (`data/dialogue.fsm`); the Neighbor

@@ -113,6 +113,8 @@ def neighbor_label(dfa_state: str) -> str:
 
 
 def _visible_neighbor(world: World, dfa_state: str) -> Room | None:
+    if world.recruitment.recruited:
+        return Room.APARTMENT
     if dfa_state != "PROWLING":
         return None
     return world.neighbor_room
@@ -175,14 +177,18 @@ def retrieval_hints(world: World) -> tuple[str, ...]:
     return (f"Hint: take {name} to take it back from the {surface}.",)
 
 
-def _room_cell(
-    room: Room, world: World, dfa_state: str, styler: Styler, width: int
-) -> str:
-    text = ROOM_NAMES[room]
+def _room_markers(room: Room, world: World, dfa_state: str) -> str:
+    """The marker suffix for a room label, in player-then-Neighbor order."""
+
+    markers = ""
     if room is world.player_room:
-        text += " @"
+        markers += " @"
     if room is _visible_neighbor(world, dfa_state):
-        text += " 0^0"
+        markers += " 0^0"
+    return markers
+
+
+def _cell(text: str, width: int, styler: Styler) -> str:
     padded = f"{text:^{width}}"
     padded = padded.replace("@", styler.paint("player", "@"))
     padded = padded.replace("0^0", styler.paint("neighbor", "0^0"))
@@ -190,44 +196,108 @@ def _room_cell(
 
 
 def map_lines(world: World, dfa_state: str, styler: Styler) -> tuple[str, ...]:
-    """Render the boxed building map with the player and Neighbor markers."""
+    """Render the building floor plan with the player and Neighbor markers."""
 
-    laundry = _room_cell(Room.LAUNDRY, world, dfa_state, styler, 19)
-    apartment = _room_cell(Room.APARTMENT, world, dfa_state, styler, 19)
-    roof = _room_cell(Room.ROOF, world, dfa_state, styler, 10)
-    reception = _room_cell(Room.RECEPTION, world, dfa_state, styler, 19)
-    janitor = _room_cell(Room.JANITOR, world, dfa_state, styler, 19)
+    laundry = _cell(
+        "Laundry" + _room_markers(Room.LAUNDRY, world, dfa_state),
+        22,
+        styler,
+    )
+    apartment = _cell(
+        "Your Apartment" + _room_markers(Room.APARTMENT, world, dfa_state),
+        20,
+        styler,
+    )
+    roof = _cell(
+        "Roof" + _room_markers(Room.ROOF, world, dfa_state),
+        10,
+        styler,
+    )
+    reception = _cell(
+        "Reception" + _room_markers(Room.RECEPTION, world, dfa_state),
+        15,
+        styler,
+    )
+    janitor_top = _cell("Janitor's", 16, styler)
+    janitor_bottom = _cell(
+        "Closet" + _room_markers(Room.JANITOR, world, dfa_state),
+        16,
+        styler,
+    )
 
-    plain = [
-        "+-------------------+          +-------------------+",
-        f"|{laundry}|----------|{apartment}|",
-        "|  [O][O][O][O][O]  |          |                   |",
-        "+---+-----------+---+          +---+-----------+---+",
-        "    |           |                  |           |",
-        "    |           |   +----------+   |           |",
-        f"    |           +---|{roof}|---+           |",
-        "    |               +----------+               |",
-        "    |                                          |",
-        "+---+---------------+          +---+-----------+---+",
-        f"|{reception}|----------|{janitor}|",
-        "+-------------------+          +-------------------+",
-    ]
-    boxed = [
-        styler.paint("muted", plain[0]),
-        plain[1],
-        styler.paint("muted", plain[2]),
-        styler.paint("muted", plain[3]),
-        styler.paint("muted", plain[4]),
-        styler.paint("muted", plain[5]),
-        plain[6],
-        styler.paint("muted", plain[7]),
-        styler.paint("muted", plain[8]),
-        styler.paint("muted", plain[9]),
-        plain[10],
-        styler.paint("muted", plain[11]),
-        styler.paint("muted", "@ you    0^0 neighbor"),
-    ]
-    return tuple(boxed)
+    def muted(text: str) -> str:
+        return styler.paint("muted", text)
+    top_machine = (
+        "|"
+        + "[O][O][O][O][O][O][O] "
+        + "|"
+        + " " * 16
+        + "|"
+        + " " * 20
+        + "|"
+        + " " * 5
+        + "|"
+    )
+    top_blank = (
+        "|" + " " * 22 + "|" + " " * 16 + "|" + " " * 20 + "|" + " " * 5 + "|"
+    )
+    top_label = (
+        muted("|")
+        + laundry
+        + muted("|" + " " * 16 + "|")
+        + apartment
+        + muted("|" + " " * 5 + "|")
+    )
+    roof_prefix = " ___________\\  _  "
+    roof_suffix = "   " + "_" * 33 + "   |"
+    bottom_label = (
+        muted("|")
+        + reception
+        + muted("|______|")
+        + janitor_top
+        + muted("|" + " " * 20 + "|" + " " * 5 + "|")
+    )
+    bottom_janitor = (
+        muted("|__]    ______  |______|")
+        + janitor_bottom
+        + muted("|" + " " * 20 + "|" + " " * 5 + "|")
+    )
+    bottom_art = (
+        "|__]   /        |______|" + " " * 16 + "|" + " " * 20 + "|" + " " * 5 + "|"
+    )
+    bottom_blank = (
+        "|__]            |______|" + " " * 16 + "|" + " " * 20 + "|" + " " * 5 + "|"
+    )
+    bottom_border = (
+        "|__]____________|______|"
+        + " " * 16
+        + "|"
+        + " " * 20
+        + "|"
+        + " " * 5
+        + "|"
+    )
+
+    return (
+        muted(" " * 54 + "______"),
+        muted("_" * 54 + "/_|||||_______"),
+        muted(top_machine),
+        muted(top_blank),
+        top_label,
+        muted(top_blank),
+        muted(
+            "|___\\_/____\\ __________|________________|"
+            "________\\  ________|      |"
+        ),
+        muted(" " * 67 + "|"),
+        muted(roof_prefix) + roof + muted(roof_suffix),
+        bottom_label,
+        bottom_janitor,
+        muted(bottom_art),
+        muted(bottom_blank),
+        muted(bottom_border),
+        muted("@ you    0^0 neighbor"),
+    )
 
 
 def _status_line(label: str, value: str, styler: Styler) -> str:
@@ -254,12 +324,17 @@ def status_lines(
         if world.window is SurfaceState.OPEN
         else "muted"
     )
-    neighbor = neighbor_label(dfa_state)
+    neighbor = (
+        "recruited"
+        if world.recruitment.recruited
+        else neighbor_label(dfa_state)
+    )
     neighbor_role = {
         "roaming": "danger",
         "retreating": "warning",
         "distant": "muted",
         "gone": "muted",
+        "recruited": "success",
     }[neighbor]
     security_role = (
         "success"

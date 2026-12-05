@@ -152,9 +152,25 @@ def test_neighbor_marker_is_visible_only_while_prowling() -> None:
     hidden = map_lines(world, "ASLEEP", PLAIN)
 
     assert any("Laundry @" in line for line in visible)
-    assert any("Janitor 0^0" in line for line in visible)
+    assert any("Closet 0^0" in line for line in visible)
     assert not any("0^0" in line for line in hidden[:-1])
     assert hidden[-1] == "@ you    0^0 neighbor"
+
+
+def test_recruited_neighbor_is_marked_in_the_apartment() -> None:
+    world = replace(
+        initial_world(),
+        neighbor_room=Room.APARTMENT,
+        recruitment=Recruitment(
+            engagement_won=True, disposition=Disposition.RECRUITED
+        ),
+    )
+
+    lines = map_lines(world, "ASLEEP", PLAIN)
+    status = status_lines(world, "ASLEEP", PLAIN)
+
+    assert any("Apartment @ 0^0" in line for line in lines)
+    assert status[4] == "neighbor  recruited"
 
 
 @pytest.mark.parametrize(

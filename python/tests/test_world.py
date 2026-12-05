@@ -205,6 +205,26 @@ def test_recruitment_rejects_a_non_disposition() -> None:
         Recruitment(disposition="HOSTILE")  # type: ignore[arg-type]
 
 
+def test_recruited_neighbor_must_be_in_the_apartment() -> None:
+    recruited = Recruitment(
+        engagement_won=True, disposition=Disposition.RECRUITED
+    )
+    for neighbor_room in (None, Room.LAUNDRY):
+        with pytest.raises(ValueError):
+            replace(
+                initial_world(),
+                recruitment=recruited,
+                neighbor_room=neighbor_room,
+            )
+
+    world = replace(
+        initial_world(),
+        recruitment=recruited,
+        neighbor_room=Room.APARTMENT,
+    )
+    assert world.neighbor_room is Room.APARTMENT
+
+
 @pytest.mark.parametrize(
     "changes,objective",
     [
@@ -217,7 +237,8 @@ def test_recruitment_rejects_a_non_disposition() -> None:
                 "recruitment": Recruitment(
                     engagement_won=True,
                     disposition=Disposition.RECRUITED,
-                )
+                ),
+                "neighbor_room": Room.APARTMENT,
             },
             Objective.NEIGHBOR_RECRUITED,
         ),
@@ -241,6 +262,7 @@ def test_all_objectives_score_five() -> None:
         recruitment=Recruitment(
             engagement_won=True, disposition=Disposition.RECRUITED
         ),
+        neighbor_room=Room.APARTMENT,
     )
     assert world.objectives == frozenset(Objective)
     assert world.security_rating == 5

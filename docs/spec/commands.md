@@ -197,7 +197,8 @@ While an encounter is active:
   `error: deal with the neighbor first`. Informational commands and `quit`
   still work.
 
-Once the Neighbor is recruited, entering their room no longer starts an
+Once the Neighbor is recruited, they move into the apartment and remain there
+for the rest of the run; entering their former room no longer starts an
 encounter. An encounter round costs 1 minute and does not update the Neighbor
 DFA.
 

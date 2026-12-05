@@ -1081,6 +1081,7 @@ def test_five_successful_talks_recruit_the_neighbor() -> None:
     assert result.world.recruitment.disposition is Disposition.RECRUITED
     assert result.world.recruitment.recruited is True
     assert result.world.encounter is None
+    assert result.world.neighbor_room is Room.APARTMENT
     assert Objective.NEIGHBOR_RECRUITED in result.world.objectives
     assert result.effect is not None
     assert result.effect.kind == "recruited"
@@ -1115,8 +1116,8 @@ def test_engage_is_rejected_once_subdued() -> None:
 def test_talk_after_recruitment_is_rejected() -> None:
     world = replace(
         world_with(
-            player_room=Room.LAUNDRY,
-            neighbor_room=Room.LAUNDRY,
+            player_room=Room.APARTMENT,
+            neighbor_room=Room.APARTMENT,
         ),
         recruitment=Recruitment(
             engagement_won=True, disposition=Disposition.RECRUITED
@@ -1314,7 +1315,7 @@ def test_recruited_neighbor_does_not_start_encounters() -> None:
     world = replace(
         world_with(
             player_room=Room.APARTMENT,
-            neighbor_room=Room.LAUNDRY,
+            neighbor_room=Room.APARTMENT,
         ),
         recruitment=Recruitment(
             engagement_won=True, disposition=Disposition.RECRUITED
@@ -1327,6 +1328,25 @@ def test_recruited_neighbor_does_not_start_encounters() -> None:
     assert result.kind == "turn"
     assert result.world.encounter is None
     assert result.world.player_room is Room.LAUNDRY
+    assert result.world.neighbor_room is Room.APARTMENT
+
+
+def test_recruited_neighbor_never_moves_again() -> None:
+    world = replace(
+        world_with(
+            player_room=Room.APARTMENT,
+            neighbor_room=Room.APARTMENT,
+        ),
+        recruitment=Recruitment(
+            engagement_won=True, disposition=Disposition.RECRUITED
+        ),
+    )
+    engine = make_engine(world=world, dfa_state="PROWLING")
+
+    for line in ("wait", "wait", "go laundry", "wait"):
+        result = engine.submit(line)
+        assert result.kind == "turn"
+        assert result.world.neighbor_room is Room.APARTMENT
 
 
 def test_flee_to_a_non_adjacent_room_is_rejected() -> None:
@@ -1416,6 +1436,17 @@ def test_neighbor_observable(state: str, label: str) -> None:
 def test_neighbor_observable_rejects_deciding() -> None:
     with pytest.raises(ValueError):
         neighbor_observable("DECIDING", initial_world())
+
+
+def test_neighbor_observable_is_recruited_after_recruitment() -> None:
+    world = replace(
+        initial_world(),
+        neighbor_room=Room.APARTMENT,
+        recruitment=Recruitment(
+            engagement_won=True, disposition=Disposition.RECRUITED
+        ),
+    )
+    assert neighbor_observable("ASLEEP", world) == "recruited"
 
 
 # --- immutability and determinism ------------------------------------------

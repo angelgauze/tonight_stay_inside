@@ -92,7 +92,7 @@ player must engage.
 
 | Turn type | Draws, in order |
 |---|---|
-| Exploration | d6 (only if the post-`TURN_END` state is `DECIDING`), then room (only if the post-roll state is `PROWLING`) |
+| Exploration | d6 (only if the post-`TURN_END` state is `DECIDING`), then room (only if the post-roll state is `PROWLING` and the Neighbor is not recruited) |
 | Encounter trigger | none |
 | `engage` win | d20 |
 | `engage` loss | d20, then loss (8–10) |
@@ -103,7 +103,7 @@ No turn mixes exploration draws with encounter draws.
 
 - The d6 is drawn at step 5 if and only if the state is `DECIDING`.
 - The room index is drawn at step 6 if and only if the state after step 5 is
-  `PROWLING`.
+  `PROWLING` and the Neighbor is not recruited.
 - The order is always d6 first, then room.
 
 Because `DECIDING` never transitions to itself, the `while` in step 5 executes
@@ -124,7 +124,12 @@ regenerated.
 
 The Neighbor's physical room is world state, not DFA state. Step 6 runs on
 **every** completed exploration turn whose post-step-5 state is `PROWLING`,
-including turns where the Neighbor was already prowling.
+including turns where the Neighbor was already prowling — unless the Neighbor
+has been recruited.
+
+Once `recruitment.recruited` is true, the Neighbor always remains in the
+apartment. Step 6 sets `neighbor_room = Room.APARTMENT` and draws no room index,
+regardless of the DFA state. This is the only movement exception.
 
 `COMMON_ROOMS` is the canonical order `laundry, roof, reception, janitor`.
 Candidates are:
@@ -151,7 +156,8 @@ The room graph is:
 | Reception | Laundry, Janitor |
 | Janitor | Apartment, Roof, Reception |
 
-When the state is not `PROWLING`, the Neighbor's physical room is `None`.
+When the state is not `PROWLING` and the Neighbor is not recruited, the
+Neighbor's physical room is `None`.
 
 ## Ending policy
 

@@ -294,6 +294,14 @@ class World:
                     "a subdued encounter requires a won engagement"
                 )
 
+        if (
+            self.recruitment.recruited
+            and self.neighbor_room is not Room.APARTMENT
+        ):
+            raise ValueError(
+                "a recruited neighbor must be in the apartment"
+            )
+
     @property
     def objectives(self) -> frozenset[Objective]:
         """Completed security tasks, derived from the world facts.

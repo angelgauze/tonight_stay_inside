@@ -172,7 +172,9 @@ the symbol the engine emits.
 times the Neighbor has been talked down, and whether recruitment has succeeded
 are world state. They are not DFA states or events in the Neighbor controller.
 Engagement is resolved by the encounter system with a d20 check. The
-conversation is driven by the separate dialogue DFA below.
+conversation is driven by the separate dialogue DFA below. Once recruitment
+succeeds, the engine stops moving the Neighbor and fixes `neighbor_room` to the
+apartment.
 
 ## The dialogue DFA
 

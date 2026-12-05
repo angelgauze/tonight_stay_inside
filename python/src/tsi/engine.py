@@ -142,6 +142,8 @@ def neighbor_room_candidates(
 def neighbor_observable(dfa_state: str, world: World) -> str:
     """Return the spec's player-visible Neighbor label for *dfa_state*."""
 
+    if world.recruitment.recruited:
+        return "recruited"
     if dfa_state in ("ASLEEP", "STIRRING"):
         return "distant"
     if dfa_state == "PROWLING":
@@ -296,7 +298,9 @@ class Engine:
                 draws.append(Draw("d6", die))
                 state = self._feed(state, f"ROLL_{die}", emitted)
 
-            if state == "PROWLING":
+            if world.recruitment.recruited:
+                world = replace(world, neighbor_room=Room.APARTMENT)
+            elif state == "PROWLING":
                 candidates = neighbor_room_candidates(
                     world.neighbor_room, world.player_room
                 )
@@ -636,6 +640,7 @@ class Engine:
                     world,
                     recruitment=recruitment,
                     encounter=None,
+                    neighbor_room=Room.APARTMENT,
                     minutes_remaining=minutes,
                 ),
                 None,

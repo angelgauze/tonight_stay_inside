@@ -42,18 +42,20 @@ and is clamped at `0000`.
 The map preserves the connectivity in `AGENTS.md`:
 
 ```text
-+-------------------+          +-------------------+
-|      Laundry      |----------|     Apartment     |
-|  [O][O][O][O][O]  |          |                   |
-+---+-----------+---+          +---+-----------+---+
-    |           |                  |           |
-    |           |   +----------+   |           |
-    |           +---|   Roof   |---+           |
-    |               +----------+               |
-    |                                          |
-+---+---------------+          +---+-----------+---+
-|     Reception     |----------|     Janitor     |
-+-------------------+          +-------------------+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                    |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
 @ you    0^0 neighbor
 ```
 
@@ -62,15 +64,17 @@ printed, even when neither marker is present.
 
 The Neighbor marker follows the visibility rule:
 
-- show `0^0` when the DFA state is `PROWLING` and `neighbor_room` is set;
+- once the Neighbor is recruited, always show `0^0` in the apartment;
+- otherwise show `0^0` when the DFA state is `PROWLING` and `neighbor_room` is
+  set;
 - hide it for every other DFA state.
 
 The marker therefore says where the Neighbor is, but not what the DFA will do
-next. `distant`, `roaming`, `retreating`, and `gone` remain the only observable
-status words.
+next. `distant`, `roaming`, `retreating`, `gone`, and `recruited` are the only
+observable status words.
 
-Room names are centred inside their boxes. The laundry machines are fixed
-scenery and do not change with world state.
+Room names are centred inside their spaces; `Janitor's Closet` spans two lines.
+The laundry machines are fixed scenery and do not change with world state.
 
 ## The status block
 
@@ -81,7 +85,7 @@ you       <room>
 door      <open|secured|barricaded>
 window    <open|secured|barricaded>
 barricades <count>
-neighbor  <distant|roaming|retreating|gone>
+neighbor  <distant|roaming|retreating|gone|recruited>
 security  <completed>/5
 objectives [x] door  [ ] window  [x] ladder  [x] spear  [ ] neighbor
 ```
