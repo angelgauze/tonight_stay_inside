@@ -157,7 +157,7 @@ VICTORY_RATING = 3
 ENGAGE_TARGET = 10
 # The highest carried item bonus applies; bonuses never stack.
 ITEM_BONUS: Mapping[Item, int] = MappingProxyType(
-    {Item.MOP: 2, Item.SPEAR: 5}
+    {Item.MOP: 2, Item.SPEAR: 5, Item.KNIFE: 3}
 )
 
 # The spear recipe. Crafting consumes every ingredient and creates the spear.
