@@ -15,17 +15,17 @@
 # The player watches TV when an emergency broadcast reports an aggressive entity
 # ravaging a secluded neighborhood.
 Tonight was looking to be another end to a good day until you heard the TV blaring.
-TV BROADCAST
-  Emergency broadcast: A creature unlike anything we've ever seen was spotted near Glendale Apartments. It seems to exhibit humanoid features, and is now heading towards the apartments.
-  The government advises the residents to board their houses, stay inside, and avoid any form of contact with the entity. Be advised, this is not a drill, I repeat, this is not a drill.
+
+TV: Reports of a creature breaking into peoples homes and killing people was reported spotted near Glendale Apartments. It seems to exhibit humanoid features, and is now heading towards the apartments.
+The government advises the residents to board their houses, stay inside, and avoid any form of contact with the entity. Be advised, this is not a drill, I repeat, this is not a drill.
 
 # Looking out the window, the player sees the entity nearing their apartment building.
-LOOKING OUT
-  True enough, I manage to make out something that looks human in the distance. Its skin looked like burnt flesh, and I could barely manage to make out something that looks like a large grin on its face.
+  Suddenly you hear screams comes coming from the lower floors. You quickly call the police to report the screaming.
+  They assure me they are coming in about an hour and 40 minutes and that I should barricade myself with whatever I have.
 
 # They estimate they have limited time to barricade their apartment and survive.
 TIME IS LIMITED
-  I need to secure my apartment before it's too late.
+  I need to secure my apartment and hold back whatever that thing is till the police arrives.
 
 HELP
   Type out "help" to view all available commands
