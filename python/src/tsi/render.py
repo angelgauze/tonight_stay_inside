@@ -215,7 +215,7 @@ def map_lines(world: World, dfa_state: str, styler: Styler) -> tuple[str, ...]:
         20,
         styler,
     )
-    roof_text = "Roof" + _room_markers(Room.ROOF, world, dfa_state)
+    roof_text = " Roof" + _room_markers(Room.ROOF, world, dfa_state)
     roof = _left_cell(roof_text, 7, styler)
     reception = _cell(
         "Reception" + _room_markers(Room.RECEPTION, world, dfa_state),
