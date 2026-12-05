@@ -70,13 +70,11 @@ and eliminate the dangerous entity.
 
  [Next Line] The Grining Maniac makes their way into your apartment.
 
- (If Win condition => 3) Then suddenly a police a helicopter shows up and 
-
-  
+ (If Win condition => 3) Then suddenly a police a helicopter shows up and guns down the intruder. You Survived!
 
   4. Spear
 
-  
+  (If Unarmed) 
 
   5. Neighbor
 
