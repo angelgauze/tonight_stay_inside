@@ -87,8 +87,8 @@ objectives [x] door  [ ] window  [x] ladder  [x] spear  [ ] neighbor
 ```
 
 `security` counts completed objectives, not raw tasks; the threshold for
-survival is 3. Recruitment is dormant, so the reachable maximum is 4, but the
-denominator stays 5 because the fifth objective remains in the data model.
+survival is 3. All five objectives are reachable, so the maximum is 5 and the
+denominator is 5.
 
 The objective list is always printed in this canonical order:
 
@@ -141,8 +141,12 @@ maps it to prose:
 | `crafted_spear` | `You build a spear.` |
 | `waited` | `You wait.` |
 | `encounter_started` | `You enter the <room>. The neighbor is here!` |
-| `engage_won` | `You drive the neighbor out of the room.` |
+| `engage_won` | `You overpower the neighbor. They are subdued.` |
 | `engage_lost` | `The neighbor drives you back to the <room>.` |
+| `talk_advanced` | `The neighbor is now <disposition>.` |
+| `talk_stalled` | `The neighbor remains <disposition>.` |
+| `talk_regressed` | `The neighbor is now <disposition>.` |
+| `recruited` | `The neighbor agrees to help you.` |
 | `fled` | `You flee to the <room>.` |
 
 The engine never returns prose for these outcomes. Keeping the effect
@@ -155,7 +159,8 @@ ANSI escapes.
 a frame.
 
 - `help` prints the command list, including the three-minute cost of
-  exploration actions and the encounter-only status of `engage` and `flee`.
+  exploration actions, the one-minute encounter rounds, and the four `talk`
+  approaches.
 - `look` prints the room name, a one-line description, exits, visible items,
   retrieval hints, and whether the Neighbor is in the room.
 - `inventory` prints carried items in canonical item order, or
@@ -165,7 +170,7 @@ a frame.
 
 ## Encounter panel
 
-While `World.encounter` is set, the frame ends with:
+While `World.encounter` is set in the `HOSTILE` phase, the frame ends with:
 
 ```text
 ENCOUNTER
@@ -180,9 +185,21 @@ player carries no bonus item, the last line is
 `Item bonus: none (target 10)`. The highest applicable item bonus is shown;
 bonuses never stack.
 
-The panel does not reveal a Neighbor intention. The Phase 5 encounter is the
-single d20 check specified in `turn-order.md`; tactical intentions remain a
-future extension.
+After a won engagement the panel switches to the `SUBDUED` dialogue view:
+
+```text
+NEIGHBOR
+The neighbor is subdued but wary.
+Disposition: <hostile|guarded|listening|receptive|trusting>
+Progress: <n>/5
+Options: talk calm | talk apologize | talk reason | talk threaten | flee <room>
+Exits: <adjacent rooms>
+```
+
+The disposition is the current dialogue-DFA state. `Progress` is the derived
+successful-talk rank (`hostile` 0 through `recruited` 5); recruitment ends the
+encounter, so the `recruited` state is not shown in this panel. The panel does
+not reveal a hidden Neighbor intention.
 
 ## Endings
 

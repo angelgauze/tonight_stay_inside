@@ -32,6 +32,7 @@ _ARTICLES = {
     "target": "a target",
     "surface": "a surface",
     "craftable": "a craftable item",
+    "approach": "an approach",
 }
 _INFO_COMMANDS = frozenset({"help", "look", "inventory", "status"})
 

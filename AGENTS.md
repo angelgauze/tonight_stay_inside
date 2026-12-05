@@ -51,13 +51,13 @@ Completing tasks raises the apartment's security. The player needs at least 3 co
 4. **Build a weapon** - Combine a mop, kitchen knife, and duct tape to create a spear.
 5. **Recruit the neighbor** - Win an engagement with the bad neighbor, then talk them down five times with the `talk` command.
 
-Phase 6 implements tasks 1–4, including spear crafting. Task 5 (recruitment)
-remains specified but dormant: the `talk` command stays reserved, and the
-reachable maximum security rating is 4.
+Phase 6 implements all five tasks, including spear crafting and recruitment.
+Recruitment uses a separate dialogue DFA (`data/dialogue.fsm`); the Neighbor
+controller DFA is unchanged, and the reachable maximum security rating is 5.
 
 ## Bad Neighbor NPC
 
-The bad neighbor is an autonomous NPC modeled with a finite state machine. The automaton owns high-level behavior only: room position, inventory, engagement, and recruitment are game-engine state, and reach the automaton only as emitted events. Do not add states or events for engagement or recruitment.
+The bad neighbor is an autonomous NPC modeled with a finite state machine. The automaton owns high-level behavior only: room position, inventory, engagement, and recruitment are game-engine state, and reach the automaton only as emitted events. Do not add states or events for engagement or recruitment. The recruitment conversation is a separate dialogue DFA in `data/dialogue.fsm`.
 
 - The neighbor moves randomly from room to room.
 - On the map, represent the neighbor as `0^0` when visible.
@@ -84,7 +84,7 @@ The player interacts through typed prompt commands:
 | `craft` | `craft <craftable>` | 3 min |
 | `status` | `status` | no |
 | `wait` | `wait` | 3 min |
-| `talk` | `talk` | no (dormant) |
+| `talk` | `talk <approach>` | 1 min (subdued encounter only) |
 | `engage` | `engage` | 1 min (encounter only) |
 | `flee` | `flee <room>` | 2–3 min (encounter only) |
 | `quit` | `quit` | no |

@@ -27,7 +27,7 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Java port | PRNG + menu |
 | C++ port | PRNG + menu |
 | Command lexer (DFA) | done (Python) |
-| Game engine (Phase 5) | minutes countdown, occupied-room encounters, d20 checks, ending policy; crafting implemented, recruitment dormant |
+| Game engine (Phase 6) | minutes countdown, occupied-room encounters, d20 checks, ending policy, spear crafting, and five-talk recruitment via a separate dialogue DFA |
 | `--dump-fsm` | Python done; `tests/parity/dfa.txt` committed |
 | Golden transcripts | menu cases and full-game victory/defeat cases committed |
 | Phase 0 game contract | implemented in Python; Java/C++ ports pending |
@@ -36,7 +36,7 @@ want to understand how a DFA turns into enemy behaviour, start at
 
 ```
 docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  rendering.md  menu.md  sound.md
-data/             commands.txt  neighbor.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt  intro.txt
+data/             commands.txt  neighbor.fsm  dialogue.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt  intro.txt
 python/           src/tsi/{rng,fsm,commands,world,engine,style,render,game,menu,prompt,screen,sound,intro,main}.py   tools/   tests/
 java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/README.md
 cpp/              src/{rng,menu,prompt,sound}.*  src/main.cpp  vendor/miniaudio.h  CMakeLists.txt
@@ -149,7 +149,7 @@ Each of those is documented where it is enforced.
 | File | Contents |
 |---|---|
 | `docs/spec/parity.md` | The cross-language contract, the PRNG spec, the harness |
-| `docs/spec/fsm.md` | The Neighbor automaton, formally, and the rules that keep it a DFA |
+| `docs/spec/fsm.md` | The Neighbor automaton and the separate dialogue DFA, formally |
 | `docs/spec/commands.md` | The command lexer and grammar automaton |
 | `docs/spec/turn-order.md` | Turn pipeline, RNG draw schedule, rendering, `--dump-fsm` |
 | `docs/spec/rendering.md` | Frame layout, map, status, effects, encounter panel, colour, script flags |
@@ -160,8 +160,9 @@ Each of those is documented where it is enforced.
 
 - The transition table is a **draft**: total and reachable, but not balanced or
   playtested.
-- Recruiting the Neighbor is specified but dormant; the `talk` command always
-  re-prompts. Crafting the spear is implemented.
+- Recruiting the Neighbor is implemented: win an engagement, then make five
+  successful `talk <approach>` advances. The dialogue is a separate DFA, so the
+  Neighbor controller table is unchanged. Crafting the spear is implemented.
 - Only the Python build has the turn loop; Java and C++ are menu-only until
   they are ported.
 - Desktop only. Keyboard only. UTF-8 output; the menu banner uses block characters and needs a UTF-8 terminal. Scripted runs are silent.

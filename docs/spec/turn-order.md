@@ -16,6 +16,7 @@ The ending check runs when the countdown reaches zero.
 |---|---|
 | Accepted exploration action (`go`, `take`, `use`, `craft`, `wait`) | 3 minutes |
 | Normal encounter round (`engage`, win or loss) | 1 minute |
+| `talk <approach>` (subdued encounter only) | 1 minute |
 | Flee (`flee <room>`) | 2–3 minutes, total for the round |
 | Lost engagement | 8–10 minutes, total for the round |
 
@@ -56,29 +57,36 @@ below still holds.
 ## The encounter pipeline
 
 An encounter begins when the player enters a common room the Neighbor occupies
-while the DFA is `PROWLING`.
+while the DFA is `PROWLING`. If the Neighbor has already been recruited, no
+encounter starts. An encounter has two phases: `HOSTILE` and `SUBDUED`. A
+returning player whose engagement was already won starts directly in `SUBDUED`.
 
 **Trigger turn.** The `go` action costs its normal 3 minutes. The player enters
 the room, `World.encounter` is set, and steps 3–6 are skipped: no symbol is
 fed, no d6 is drawn, and no room is drawn. The Neighbor stays where it is.
 
 **Encounter rounds.** While `World.encounter` is set, every gameplay command
-other than the encounter actions is rejected with
+other than the actions allowed in the current phase is rejected with
 `error: deal with the neighbor first`. Each accepted round costs time and
 skips the DFA entirely.
 
-| Action | Cost | Draws | Outcome |
-|---|---|---|---|
-| `engage` | 1 minute | `d20 = below(20) + 1`; on a loss, also `loss = below(3) + 8` | `d20 + highest item bonus >= 10` wins; otherwise the player loses 8–10 minutes and is returned to the room they entered from. |
-| `flee <room>` | `flee = below(2) + 2` | one flee draw | The player moves to the chosen adjacent room. The Neighbor stays in the encounter room. |
+| Action | Phase | Cost | Draws | Outcome |
+|---|---|---|---|---|
+| `engage` | hostile | 1 minute | `d20 = below(20) + 1`; on a loss, also `loss = below(3) + 8` | `d20 + highest item bonus >= 10` wins and moves the encounter to `SUBDUED`; otherwise the player loses 8–10 minutes and is returned to the room they entered from. |
+| `talk <approach>` | subdued | 1 minute | none | Steps the dialogue DFA. The right approach advances, a neutral approach stalls, and `threaten` regresses. The fifth advance recruits the Neighbor and ends the encounter. |
+| `flee <room>` | either | `flee = below(2) + 2` | one flee draw | The player moves to the chosen adjacent room. The Neighbor stays in the encounter room. A won engagement is preserved. |
 
-A win forces the Neighbor out of the room (`neighbor_room = None`); the DFA
-stays `PROWLING`. The encounter then ends and exploration resumes on the next
-input. No symbol is fed at encounter end.
+A win keeps the Neighbor in the room (`neighbor_room` is unchanged) and leaves
+the DFA `PROWLING`; the encounter stays open in `SUBDUED` until the player
+talks the Neighbor down or flees. Reaching `RECRUITED` ends the encounter and
+completes the recruitment objective. No symbol is fed at encounter end.
 
-`engage` and `flee` outside an encounter are rejected. Fleeing to a
-non-adjacent room, or through a barricaded apartment door, is rejected and
-costs nothing. If every exit is blocked the player must engage.
+`engage` is rejected during `SUBDUED` with
+`error: the neighbor is already subdued`; `talk` is rejected during `HOSTILE`
+with `error: subdue the neighbor first`. `engage` and `flee` outside an
+encounter are rejected. Fleeing to a non-adjacent room, or through a barricaded
+apartment door, is rejected and costs nothing. If every exit is blocked the
+player must engage.
 
 ## The draw invariant
 
@@ -88,6 +96,7 @@ costs nothing. If every exit is blocked the player must engage.
 | Encounter trigger | none |
 | `engage` win | d20 |
 | `engage` loss | d20, then loss (8–10) |
+| `talk` | none |
 | `flee` | flee (2–3) |
 
 No turn mixes exploration draws with encounter draws.
@@ -151,8 +160,7 @@ When the countdown reaches zero, the ending check runs once:
 - `security_rating >= 3` → `Outcome.VICTORY` (the police arrive).
 - otherwise → `Outcome.DEFEAT` (the entity reaches the apartment).
 
-Recruitment is dormant, so the reachable maximum rating is 4; the threshold is
-still 3.
+Recruitment is reachable, so the maximum rating is 5; the threshold is still 3.
 
 Once `Outcome` is no longer `PLAYING`, `submit()` rejects every gameplay
 command (`wait`, `go`, `take`, `use`, `talk`, `engage`, `flee`) with a fixed

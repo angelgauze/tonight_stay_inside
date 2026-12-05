@@ -53,14 +53,14 @@ use <item> on <target>
 craft <craftable>
 status
 wait
-talk
+talk <approach>
 engage
 flee <room>
 quit
 ```
 
-Slot types are `surface`, `item`, `room`, `target`, and `craftable`. Each slot
-has a fixed vocabulary, also in that file:
+Slot types are `surface`, `item`, `room`, `target`, `craftable`, and
+`approach`. Each slot has a fixed vocabulary, also in that file:
 
 ```
 @surface    door window
@@ -68,6 +68,7 @@ has a fixed vocabulary, also in that file:
 @room       apartment laundry roof reception janitor
 @target     door window ladder
 @craftable  spear
+@approach   calm apologize reason threaten
 ```
 
 Note: `duct tape` (with a space) is accepted as an alias for `duct-tape`; the
@@ -120,8 +121,8 @@ no optional arguments and no repetition. Time is measured in minutes; see
 | `craft` | `craft <craftable>` | 3 min | `PLAYER_NOISE` |
 | `status` | `status` | no | — |
 | `wait` | `wait` | 3 min | — (only `TURN_END`) |
-| `talk` | `talk` | no (dormant) | — |
-| `engage` | `engage` | 1 min (encounter only) | — |
+| `talk` | `talk <approach>` | 1 min (subdued encounter only) | — |
+| `engage` | `engage` | 1 min (hostile encounter only) | — |
 | `flee` | `flee <room>` | 2–3 min (encounter only) | — |
 | `quit` | `quit` | no | — |
 
@@ -132,10 +133,10 @@ the `you` / `door` / `window` / `barricades` / `neighbor` / `security` /
 `objectives` lines — without the frame header, any other frame content, or a
 second prompt. `quit` prints `== goodbye ==` and ends the run.
 
-`talk` is declared in the grammar so `data/commands.dfa` stays stable, but
-recruitment is **dormant** in Phase 6. `talk` always re-prompts and consumes no
-time. The `Recruitment` data structure and `Objective.NEIGHBOR_RECRUITED` are
-reserved for a later phase.
+`talk <approach>` advances the separate dialogue DFA described in `fsm.md`.
+The four approaches are `calm`, `apologize`, `reason`, and `threaten`. It is
+available only while a won encounter is `subdued`; see the encounter section
+below. Each attempt costs 1 minute, even when it stalls or regresses.
 
 ## Exploration effects
 
@@ -172,25 +173,33 @@ Crafting is the fourth security objective. `craft spear`:
 The spear is worth `+5` in an engagement, and the existing rule still applies:
 only the highest carried item bonus counts.
 
-Recruitment remains dormant, so the reachable maximum security rating is 4:
-door, window, ladder, and spear. The victory threshold remains 3.
+Recruitment is reachable, so the maximum security rating is 5: door, window,
+ladder, spear, and neighbor. The victory threshold remains 3.
 
 ## Encounter commands
 
-Entering a common room occupied by the Neighbor starts an encounter. While an
-encounter is active:
+Entering a common room occupied by the Neighbor starts a **hostile** encounter.
+While an encounter is active:
 
-- `engage` rolls a d20 and adds the highest carried item bonus (mop +2,
-  spear +5; bonuses never stack). A total of at least 10 wins: the Neighbor is
-  forced out and the encounter ends. A total below 10 loses: the player spends
-  8–10 minutes and is returned to the room they entered from.
+- `engage` (hostile only) rolls a d20 and adds the highest carried item bonus
+  (mop +2, spear +5; bonuses never stack). A total of at least 10 wins: the
+  Neighbor is subdued, the encounter becomes **subdued**, and the Neighbor stays
+  in the room. A total below 10 loses: the player spends 8–10 minutes and is
+  returned to the room they entered from.
 - `flee <room>` moves the player to an adjacent room, spending 2–3 minutes.
-  The Neighbor stays behind.
+  The Neighbor stays behind. Fleeing a subdued encounter preserves the won
+  engagement, so returning to the room resumes the conversation.
+- `talk <approach>` (subdued only) steps the dialogue DFA. The correct approach
+  advances one disposition, a neutral approach stalls, and `threaten` regresses
+  one disposition. Five successful advances recruit the Neighbor, end the
+  encounter, and complete `Objective.NEIGHBOR_RECRUITED`.
 - Every other gameplay command is rejected with
   `error: deal with the neighbor first`. Informational commands and `quit`
   still work.
 
-An encounter round costs 1 minute and does not update the Neighbor DFA.
+Once the Neighbor is recruited, entering their room no longer starts an
+encounter. An encounter round costs 1 minute and does not update the Neighbor
+DFA.
 
 ## Ending
 
@@ -271,8 +280,10 @@ active. Like a syntax error it re-prompts and consumes no time.
 | `craft` a spear while already carrying one | `error: you already have a spear` |
 | `craft` an unsupported recipe | `error: that does not work` |
 | `talk` with no Neighbor in the room | `error: there is no one to talk to` |
-| `talk` with the Neighbor present (dormant) | `error: you cannot talk right now` |
-| any gameplay command during an encounter, except `engage`/`flee` | `error: deal with the neighbor first` |
+| `talk` during a hostile encounter | `error: subdue the neighbor first` |
+| `talk` after recruitment | `error: the neighbor is already on your side` |
+| `engage` during a subdued encounter | `error: the neighbor is already subdued` |
+| any gameplay command during an encounter, except `engage`/`flee`/`talk` | `error: deal with the neighbor first` |
 | `engage` outside an encounter | `error: there is no one to engage` |
 | `flee` outside an encounter | `error: there is nothing to flee from` |
 | `flee` to a non-adjacent room | `error: there is no exit that way` |

@@ -1,4 +1,4 @@
-# The Neighbor controller: a DFA
+# The Neighbor controller and recruitment dialogue: DFAs
 
 The autonomous NPC in *Tonight, Stay Inside* is driven by a deterministic
 finite automaton. In the current design the Neighbor is a **roaming, non-hostile
@@ -10,7 +10,8 @@ that keep it a genuine DFA, and explains the one place randomness enters.
 The transition data itself lives in `data/neighbor.fsm` and `data/roll.table`.
 Those two files are the source of truth; this document explains how to read
 them and why they are shaped that way. Do not copy the table into this file —
-it will drift.
+it will drift. The separate recruitment conversation lives in
+`data/dialogue.fsm` and is described below.
 
 ## Formal definition
 
@@ -169,8 +170,46 @@ the symbol the engine emits.
 
 **Engagement and recruitment.** Whether an encounter has been won, how many
 times the Neighbor has been talked down, and whether recruitment has succeeded
-are world state. They are not DFA states or events. Engagement is resolved by
-the encounter system with a d20 check; recruitment remains dormant.
+are world state. They are not DFA states or events in the Neighbor controller.
+Engagement is resolved by the encounter system with a d20 check. The
+conversation is driven by the separate dialogue DFA below.
+
+## The dialogue DFA
+
+Recruitment uses a **second** automaton, `data/dialogue.fsm`, loaded by
+`tsi.fsm.load_dialogue`. It is independent of the Neighbor controller: the
+Neighbor machine stays frozen at 6 states, 8 events, and 48 transitions.
+
+```
+D = (S_d, Σ_d, δ_d, s0_d, F_d)
+
+S_d  = { HOSTILE, GUARDED, LISTENING, RECEPTIVE, TRUSTING, RECRUITED }
+Σ_d  = { CALM, APOLOGIZE, REASON, THREATEN }
+δ_d  : S_d × Σ_d -> S_d      total, with explicit rows overriding defaults
+s0_d = HOSTILE
+F_d  = { RECRUITED }         terminal, absorbing
+```
+
+The player's `talk <approach>` maps directly to one symbol. The right approach
+for the current disposition advances one state, every other non-threatening
+approach stalls, and `THREATEN` regresses one state:
+
+| State | Advance | Stall | Regress |
+|---|---|---|---|
+| `HOSTILE` | `APOLOGIZE` | `CALM`, `REASON`, `THREATEN` | — |
+| `GUARDED` | `CALM` | `APOLOGIZE`, `REASON` | `THREATEN` |
+| `LISTENING` | `APOLOGIZE`, `REASON` | `CALM` | `THREATEN` |
+| `RECEPTIVE` | `CALM`, `REASON` | `APOLOGIZE` | `THREATEN` |
+| `TRUSTING` | `APOLOGIZE`, `REASON` | `CALM` | `THREATEN` |
+| `RECRUITED` | — | all events | — |
+
+Five successful advances reach `RECRUITED`. The dialogue state is stored as
+`World.recruitment.disposition`; `Recruitment.talks` is derived from it, so the
+automaton state remains the single source of truth. `THREATEN` from `HOSTILE`
+stalls rather than moving below the start state.
+
+`python/tools/validate_fsm.py data/dialogue.fsm --dump` validates and prints the
+machine.
 
 ## Draft status
 

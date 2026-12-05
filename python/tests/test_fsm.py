@@ -10,7 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from tsi.fsm import FsmError, ROLL_EVENTS, load_default, load_machine
+from tsi.commands import load_default as load_grammar
+from tsi.fsm import (
+    FsmError,
+    ROLL_EVENTS,
+    load_default,
+    load_dialogue,
+    load_machine,
+)
+from tsi.world import Disposition
 
 
 def write(tmp_path: Path, name: str, text: str) -> Path:
@@ -27,6 +35,50 @@ def test_shipped_machine_is_valid() -> None:
     assert len(machine.events) == 8
     assert len(machine.delta) == 48
     assert len(machine.delta) == len(machine.states) * len(machine.events)
+
+
+def test_shipped_dialogue_machine_is_valid() -> None:
+    machine = load_dialogue()
+    assert machine.start == "HOSTILE"
+    assert machine.terminal == {"RECRUITED"}
+    assert len(machine.states) == 6
+    assert len(machine.events) == 4
+    assert len(machine.delta) == 24
+    assert len(machine.delta) == len(machine.states) * len(machine.events)
+    assert machine.roll_receiving_states() == ()
+
+
+def test_dialogue_states_match_the_disposition_enum() -> None:
+    machine = load_dialogue()
+    assert set(machine.states) == {disposition.value for disposition in Disposition}
+
+
+def test_dialogue_events_match_the_approach_vocabulary() -> None:
+    machine = load_dialogue()
+    grammar = load_grammar()
+    assert {event.lower() for event in machine.events} == grammar.vocab["approach"]
+
+
+def test_dialogue_advances_in_five_successful_talks() -> None:
+    machine = load_dialogue()
+    state = machine.start
+    for event in ("APOLOGIZE", "CALM", "REASON", "CALM", "APOLOGIZE"):
+        state = machine.step(state, event)
+    assert state == "RECRUITED"
+
+
+def test_dialogue_threat_regresses_one_state() -> None:
+    machine = load_dialogue()
+    assert machine.step("GUARDED", "THREATEN") == "HOSTILE"
+    assert machine.step("LISTENING", "THREATEN") == "GUARDED"
+    assert machine.step("RECEPTIVE", "THREATEN") == "LISTENING"
+    assert machine.step("TRUSTING", "THREATEN") == "RECEPTIVE"
+
+
+def test_dialogue_terminal_state_is_absorbing() -> None:
+    machine = load_dialogue()
+    for event in machine.events:
+        assert machine.step("RECRUITED", event) == "RECRUITED"
 
 
 def test_shipped_machine_has_no_break_in_states() -> None:

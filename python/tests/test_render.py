@@ -22,10 +22,13 @@ from tsi.render import (
 )
 from tsi.style import COLOR, PLAIN, Styler
 from tsi.world import (
+    Disposition,
     Encounter,
+    EncounterPhase,
     Item,
     LadderState,
     Outcome,
+    Recruitment,
     Room,
     SurfaceState,
     World,
@@ -225,11 +228,27 @@ def test_inventory_is_empty_or_sorted() -> None:
             Effect("encounter_started", "laundry"),
             "You enter the Laundry. The neighbor is here!",
         ),
-        (Effect("engage_won"), "You drive the neighbor out of the room."),
+        (
+            Effect("engage_won"),
+            "You overpower the neighbor. They are subdued.",
+        ),
         (
             Effect("engage_lost", "apartment"),
             "The neighbor drives you back to the Apartment.",
         ),
+        (
+            Effect("talk_advanced", "GUARDED"),
+            "The neighbor is now guarded.",
+        ),
+        (
+            Effect("talk_stalled", "HOSTILE"),
+            "The neighbor remains hostile.",
+        ),
+        (
+            Effect("talk_regressed", "HOSTILE"),
+            "The neighbor is now hostile.",
+        ),
+        (Effect("recruited"), "The neighbor agrees to help you."),
         (Effect("fled", "roof"), "You flee to the Roof."),
     ],
 )
@@ -252,6 +271,32 @@ def test_encounter_panel_lists_actions_exits_and_bonus() -> None:
     assert "Options: engage | flee <room>" in lines
     assert "Exits: Apartment, Roof, Reception" in lines
     assert "Item bonus: mop +2 (target 10)" in lines
+
+
+def test_subdued_encounter_panel_shows_disposition_and_talk_options() -> None:
+    world = replace(
+        initial_world(),
+        player_room=Room.LAUNDRY,
+        neighbor_room=Room.LAUNDRY,
+        recruitment=Recruitment(
+            engagement_won=True, disposition=Disposition.GUARDED
+        ),
+        encounter=Encounter(
+            Room.LAUNDRY,
+            Room.APARTMENT,
+            phase=EncounterPhase.SUBDUED,
+        ),
+    )
+    lines = render(world, "PROWLING")
+    assert "NEIGHBOR" in lines
+    assert "The neighbor is subdued but wary." in lines
+    assert "Disposition: guarded" in lines
+    assert "Progress: 1/5" in lines
+    assert (
+        "Options: talk calm | talk apologize | talk reason | "
+        "talk threaten | flee <room>"
+    ) in lines
+    assert "Exits: Apartment, Roof, Reception" in lines
 
 
 def test_flee_targets_respect_a_barricaded_door() -> None:

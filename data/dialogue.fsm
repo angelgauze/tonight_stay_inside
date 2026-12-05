@@ -1,0 +1,61 @@
+# Tonight, Stay Inside — dialogue DFA
+#
+# A separate deterministic finite automaton for the recruitment
+# conversation. The Neighbor controller DFA in neighbor.fsm is unchanged:
+# engagement and recruitment are not states or events in that machine.
+#
+# Read docs/spec/fsm.md before editing this file.
+#
+# Format:
+#   S <state> [start|terminal]     declare a state
+#   E <event>                      declare an event (extends the alphabet)
+#   T <state> <event|*> <next>     transition; "*" is the state's default
+#
+# Defaults are expanded at load time, so the resulting delta is total over
+# every (state, event) pair. Explicit rows override the default.
+#
+# Five successful advances reach RECRUITED. THREATEN regresses one state;
+# every other wrong approach stalls in place.
+
+# --- states ----------------------------------------------------------------
+
+S HOSTILE start
+S GUARDED
+S LISTENING
+S RECEPTIVE
+S TRUSTING
+S RECRUITED terminal
+
+# --- events ----------------------------------------------------------------
+
+E CALM
+E APOLOGIZE
+E REASON
+E THREATEN
+
+# --- defaults: wrong approaches stall --------------------------------------
+
+T HOSTILE * HOSTILE
+T GUARDED * GUARDED
+T LISTENING * LISTENING
+T RECEPTIVE * RECEPTIVE
+T TRUSTING * TRUSTING
+T RECRUITED * RECRUITED
+
+# --- successful approaches advance one disposition ------------------------
+
+T HOSTILE APOLOGIZE GUARDED
+T GUARDED CALM LISTENING
+T LISTENING APOLOGIZE RECEPTIVE
+T LISTENING REASON RECEPTIVE
+T RECEPTIVE CALM TRUSTING
+T RECEPTIVE REASON TRUSTING
+T TRUSTING APOLOGIZE RECRUITED
+T TRUSTING REASON RECRUITED
+
+# --- threats regress one disposition --------------------------------------
+
+T GUARDED THREATEN HOSTILE
+T LISTENING THREATEN GUARDED
+T RECEPTIVE THREATEN LISTENING
+T TRUSTING THREATEN RECEPTIVE

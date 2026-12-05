@@ -10,7 +10,7 @@ use <item> on <target>
 craft <craftable>
 status
 wait
-talk
+talk <approach>
 engage
 flee <room>
 quit
@@ -22,3 +22,4 @@ quit
 @room apartment laundry roof reception janitor
 @target door window ladder
 @craftable spear
+@approach calm apologize reason threaten

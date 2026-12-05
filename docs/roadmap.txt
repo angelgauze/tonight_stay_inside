@@ -354,10 +354,10 @@ Ending policy:
 - Once the outcome is set, gameplay commands are rejected with
   "error: the game is over"; informational commands and quit still work.
 
-Deliberately deferred:
-- Crafting the spear and recruiting the Neighbor. Recruitment, the
-  NEIGHBOR_RECRUITED objective, TALKS_TO_RECRUIT, and the talk command remain
-  dormant; talk always re-prompts.
+Deliberately deferred at the time of Phase 5:
+- Crafting the spear and recruiting the Neighbor. Both are now implemented;
+  recruitment uses the separate `data/dialogue.fsm` machine added after this
+  record.
 - Neighbor awareness/pursuit.
 - The interactive turn loop and renderer, and the Java/C++ ports.
 
@@ -446,9 +446,10 @@ Implemented:
 - docs/spec/rendering.md and updates to commands, turn-order, parity, menu,
   README, and AGENTS.
 
-Deliberately deferred:
-- Neighbor recruitment and the talk command remain dormant. The reachable
-  maximum security rating is 4.
+Deliberately deferred at the time of Phase 6:
+- Neighbor recruitment and the talk command. Both are now implemented with the
+  separate `data/dialogue.fsm` machine; the reachable maximum security rating
+  is 5.
 - Tactical encounter intentions and the multi-action encounter proposal.
 - Java and C++ turn loops, renderer, and colour integration.
 

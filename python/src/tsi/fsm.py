@@ -1,6 +1,8 @@
-"""Loader, validator and stepper for the Neighbor controller DFA.
+"""Loader, validator and stepper for the game's data-driven DFAs.
 
-This is the reference implementation. `java/` and `cpp/` mirror it exactly; the
+The same code loads the Neighbor controller (``neighbor.fsm`` plus
+``roll.table``) and the separate recruitment dialogue (``dialogue.fsm``). This
+is the reference implementation. `java/` and `cpp/` mirror it exactly; the
 rules enforced here are the ones listed in docs/spec/fsm.md under "Load-time
 validation".
 
@@ -258,6 +260,12 @@ def load_machine(paths: Iterable[Path]) -> Machine:
 
 
 def load_default(data_dir: Path | None = None) -> Machine:
-    """Load the shipped machine from data/."""
+    """Load the shipped Neighbor controller from data/."""
     root = data_dir or Path(__file__).resolve().parents[3] / "data"
     return load_machine([root / "neighbor.fsm", root / "roll.table"])
+
+
+def load_dialogue(data_dir: Path | None = None) -> Machine:
+    """Load the shipped recruitment dialogue DFA from data/."""
+    root = data_dir or Path(__file__).resolve().parents[3] / "data"
+    return load_machine([root / "dialogue.fsm"])

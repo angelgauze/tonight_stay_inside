@@ -19,13 +19,15 @@ from tsi.engine import (
     neighbor_observable,
     neighbor_room_candidates,
 )
-from tsi.fsm import load_default as load_machine
+from tsi.fsm import load_default as load_machine, load_dialogue
 from tsi.world import (
     COMMON_ROOMS,
     ENCOUNTER_MINUTES,
     EXPLORATION_MINUTES,
     START_MINUTES,
+    Disposition,
     Encounter,
+    EncounterPhase,
     Item,
     LadderState,
     Objective,
@@ -41,6 +43,7 @@ from tsi.world import (
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 MACHINE = load_machine(DATA)
+DIALOGUE = load_dialogue(DATA)
 GRAMMAR = load_grammar(DATA)
 
 GAMEPLAY_LINES = [
@@ -49,7 +52,7 @@ GAMEPLAY_LINES = [
     "take couch",
     "use couch on door",
     "use screwdriver on ladder",
-    "talk",
+    "talk calm",
     "engage",
     "flee laundry",
 ]
@@ -67,6 +70,7 @@ def make_engine(
         seed=seed,
         world=world,
         dfa_state=dfa_state,
+        dialogue=DIALOGUE,
     )
 
 
@@ -101,6 +105,26 @@ def encounter_world(
         player_room=room,
         neighbor_room=room,
         encounter=Encounter(room=room, origin=origin),
+    )
+
+
+def subdued_world(
+    *items: Item,
+    disposition: Disposition = Disposition.HOSTILE,
+    **changes: object,
+) -> World:
+    """Return a world in the subdued, talkable phase of an encounter."""
+
+    base = encounter_world(*items, **changes)
+    assert base.encounter is not None
+    return replace(
+        base,
+        encounter=replace(
+            base.encounter, phase=EncounterPhase.SUBDUED
+        ),
+        recruitment=Recruitment(
+            engagement_won=True, disposition=disposition
+        ),
     )
 
 
@@ -407,7 +431,7 @@ def test_a_d6_turn_also_draws_a_room_when_prowling() -> None:
     [
         "go roof",
         "take mop",
-        "talk",
+        "talk calm",
         "use mop on door",
         "use screwdriver on ladder",
         "engage",
@@ -959,12 +983,12 @@ def test_craft_spear_is_blocked_during_an_encounter() -> None:
     assert engine.draw_count == 0
 
 
-# --- talking (dormant) ------------------------------------------------------
+# --- talking ----------------------------------------------------------------
 
 
 def test_talk_without_the_neighbor_is_rejected() -> None:
     engine = make_engine()
-    result = engine.submit("talk")
+    result = engine.submit("talk calm")
     assert result.kind == "rejected"
     assert result.message == "error: there is no one to talk to"
     assert engine.world.minutes_remaining == START_MINUTES
@@ -972,13 +996,138 @@ def test_talk_without_the_neighbor_is_rejected() -> None:
     assert engine.world.recruitment == Recruitment()
 
 
-def test_talk_with_the_neighbor_present_is_rejected() -> None:
+def test_talk_with_the_neighbor_present_but_not_subdued_is_rejected() -> None:
     engine = make_engine(world=world_with(neighbor_room=Room.APARTMENT))
-    result = engine.submit("talk")
+    result = engine.submit("talk calm")
     assert result.kind == "rejected"
-    assert result.message == "error: you cannot talk right now"
+    assert result.message == "error: subdue the neighbor first"
     assert engine.world.minutes_remaining == START_MINUTES
     assert engine.draw_count == 0
+
+
+def test_talk_is_rejected_during_a_hostile_encounter() -> None:
+    engine = make_engine(
+        world=encounter_world(), dfa_state="PROWLING"
+    )
+    result = engine.submit("talk calm")
+    assert result.kind == "rejected"
+    assert result.message == "error: subdue the neighbor first"
+    assert engine.world.minutes_remaining == START_MINUTES
+    assert engine.draw_count == 0
+
+
+def test_talk_advances_the_dialogue_dfa() -> None:
+    engine = make_engine(world=subdued_world(), dfa_state="PROWLING")
+
+    result = engine.submit("talk apologize")
+
+    assert result.kind == "turn"
+    assert result.world.recruitment.disposition is Disposition.GUARDED
+    assert result.world.recruitment.talks == 1
+    assert result.world.minutes_remaining == (
+        START_MINUTES - ENCOUNTER_MINUTES
+    )
+    assert result.emitted == ()
+    assert result.draws == ()
+    assert result.effect is not None
+    assert result.effect.kind == "talk_advanced"
+    assert result.effect.detail == "GUARDED"
+    assert engine.draw_count == 0
+
+
+def test_talk_stalls_on_a_neutral_approach() -> None:
+    engine = make_engine(world=subdued_world(), dfa_state="PROWLING")
+
+    result = engine.submit("talk calm")
+
+    assert result.kind == "turn"
+    assert result.world.recruitment.disposition is Disposition.HOSTILE
+    assert result.world.minutes_remaining == (
+        START_MINUTES - ENCOUNTER_MINUTES
+    )
+    assert result.effect is not None
+    assert result.effect.kind == "talk_stalled"
+    assert result.effect.detail == "HOSTILE"
+
+
+def test_talk_regresses_on_a_threat() -> None:
+    engine = make_engine(
+        world=subdued_world(disposition=Disposition.GUARDED),
+        dfa_state="PROWLING",
+    )
+
+    result = engine.submit("talk threaten")
+
+    assert result.kind == "turn"
+    assert result.world.recruitment.disposition is Disposition.HOSTILE
+    assert result.effect is not None
+    assert result.effect.kind == "talk_regressed"
+    assert result.effect.detail == "HOSTILE"
+
+
+def test_five_successful_talks_recruit_the_neighbor() -> None:
+    engine = make_engine(world=subdued_world(), dfa_state="PROWLING")
+
+    for line in (
+        "talk apologize",
+        "talk calm",
+        "talk reason",
+        "talk calm",
+        "talk apologize",
+    ):
+        result = engine.submit(line)
+
+    assert result.kind == "turn"
+    assert result.world.recruitment.disposition is Disposition.RECRUITED
+    assert result.world.recruitment.recruited is True
+    assert result.world.encounter is None
+    assert Objective.NEIGHBOR_RECRUITED in result.world.objectives
+    assert result.effect is not None
+    assert result.effect.kind == "recruited"
+    assert result.world.minutes_remaining == (
+        START_MINUTES - 5 * ENCOUNTER_MINUTES
+    )
+    assert engine.draw_count == 0
+
+
+def test_talk_can_expire_the_countdown() -> None:
+    engine = make_engine(
+        world=subdued_world(minutes_remaining=1),
+        dfa_state="PROWLING",
+    )
+
+    result = engine.submit("talk apologize")
+
+    assert result.world.minutes_remaining == 0
+    assert result.world.outcome is Outcome.DEFEAT
+
+
+def test_engage_is_rejected_once_subdued() -> None:
+    engine = make_engine(world=subdued_world(), dfa_state="PROWLING")
+
+    result = engine.submit("engage")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: the neighbor is already subdued"
+    assert engine.draw_count == 0
+
+
+def test_talk_after_recruitment_is_rejected() -> None:
+    world = replace(
+        world_with(
+            player_room=Room.LAUNDRY,
+            neighbor_room=Room.LAUNDRY,
+        ),
+        recruitment=Recruitment(
+            engagement_won=True, disposition=Disposition.RECRUITED
+        ),
+    )
+    engine = make_engine(world=world, dfa_state="PROWLING")
+
+    result = engine.submit("talk calm")
+
+    assert result.kind == "rejected"
+    assert result.message == "error: the neighbor is already on your side"
 
 
 # --- encounters -------------------------------------------------------------
@@ -1029,7 +1178,7 @@ def test_an_encounter_blocks_other_actions() -> None:
     assert engine.draw_count == 0
 
 
-def test_engage_win_forces_the_neighbor_out() -> None:
+def test_engage_win_subdues_the_neighbor() -> None:
     engine = make_engine(
         seed=42, world=encounter_world(), dfa_state="PROWLING"
     )
@@ -1038,9 +1187,12 @@ def test_engage_win_forces_the_neighbor_out() -> None:
 
     assert result.kind == "turn"
     assert result.draws == (Draw("d20", 15),)
-    assert result.world.encounter is None
-    assert result.world.neighbor_room is None
+    assert result.world.encounter is not None
+    assert result.world.encounter.phase is EncounterPhase.SUBDUED
+    assert result.world.neighbor_room is Room.LAUNDRY
     assert result.world.player_room is Room.LAUNDRY
+    assert result.world.recruitment.engagement_won is True
+    assert result.world.recruitment.disposition is Disposition.HOSTILE
     assert result.world.minutes_remaining == (
         START_MINUTES - ENCOUNTER_MINUTES
     )
@@ -1076,8 +1228,9 @@ def test_mop_bonus_turns_a_near_miss_into_a_win() -> None:
     result = engine.submit("engage")
 
     assert result.draws == (Draw("d20", 8),)
-    assert result.world.encounter is None
-    assert result.world.neighbor_room is None
+    assert result.world.encounter is not None
+    assert result.world.encounter.phase is EncounterPhase.SUBDUED
+    assert result.world.neighbor_room is Room.LAUNDRY
 
 
 def test_item_bonuses_do_not_stack() -> None:
@@ -1105,8 +1258,9 @@ def test_spear_bonus_can_win_an_engagement() -> None:
     result = engine.submit("engage")
 
     assert result.draws == (Draw("d20", 6),)
-    assert result.world.encounter is None
-    assert result.world.neighbor_room is None
+    assert result.world.encounter is not None
+    assert result.world.encounter.phase is EncounterPhase.SUBDUED
+    assert result.world.neighbor_room is Room.LAUNDRY
 
 
 def test_flee_moves_the_player_and_ends_the_encounter() -> None:
@@ -1136,6 +1290,43 @@ def test_flee_can_cost_three_minutes() -> None:
     assert result.draws == (Draw("flee", 3),)
     assert result.world.player_room is Room.ROOF
     assert result.world.minutes_remaining == START_MINUTES - 3
+
+
+def test_fleeing_a_subdued_encounter_preserves_the_win() -> None:
+    engine = make_engine(
+        seed=3, world=subdued_world(), dfa_state="PROWLING"
+    )
+
+    result = engine.submit("flee reception")
+
+    assert result.world.encounter is None
+    assert result.world.recruitment.engagement_won is True
+    assert result.world.player_room is Room.RECEPTION
+    assert result.world.neighbor_room is Room.LAUNDRY
+
+    result = engine.submit("go laundry")
+
+    assert result.world.encounter is not None
+    assert result.world.encounter.phase is EncounterPhase.SUBDUED
+
+
+def test_recruited_neighbor_does_not_start_encounters() -> None:
+    world = replace(
+        world_with(
+            player_room=Room.APARTMENT,
+            neighbor_room=Room.LAUNDRY,
+        ),
+        recruitment=Recruitment(
+            engagement_won=True, disposition=Disposition.RECRUITED
+        ),
+    )
+    engine = make_engine(world=world, dfa_state="PROWLING")
+
+    result = engine.submit("go laundry")
+
+    assert result.kind == "turn"
+    assert result.world.encounter is None
+    assert result.world.player_room is Room.LAUNDRY
 
 
 def test_flee_to_a_non_adjacent_room_is_rejected() -> None:

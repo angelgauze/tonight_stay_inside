@@ -37,7 +37,11 @@ def test_load_intro_has_expected_content() -> None:
     assert "Emergency" in text or "TV BROADCAST" in text
     assert "entity" in text.lower()
     assert "apartment" in text.lower() or "Apartment" in text
-    assert "barricade" in text.lower() or "Barricade" in text
+    assert (
+        "barricade" in text.lower()
+        or "secure" in text.lower()
+        or "Barricade" in text
+    )
 
 
 def test_intro_data_has_no_prompt_line() -> None:

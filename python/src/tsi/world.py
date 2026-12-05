@@ -2,7 +2,8 @@
 
 The world owns physical facts: where the player and Neighbor are, the state of
 the door and window, what the player carries, how many barricade resources are
-available, the remaining countdown, encounter progress, and the game outcome.
+available, the remaining countdown, encounter progress, the Neighbor's
+conversational disposition, and the game outcome.
 
 It does not own behavior. The Neighbor DFA decides what the Neighbor *does*;
 the RNG produces draws; the parser recognizes commands; and the engine applies
@@ -62,6 +63,21 @@ class Item(Enum):
     SPEAR = "spear"
 
 
+class Disposition(Enum):
+    """The Neighbor's conversational state in the dialogue DFA.
+
+    The values match the states declared in ``data/dialogue.fsm``. The dialogue
+    machine is separate from the Neighbor controller DFA; see docs/spec/fsm.md.
+    """
+
+    HOSTILE = "HOSTILE"
+    GUARDED = "GUARDED"
+    LISTENING = "LISTENING"
+    RECEPTIVE = "RECEPTIVE"
+    TRUSTING = "TRUSTING"
+    RECRUITED = "RECRUITED"
+
+
 class Objective(Enum):
     """The security tasks. Each completed task is worth one point."""
 
@@ -114,6 +130,19 @@ COMMON_ROOMS: tuple[Room, ...] = (
 
 TALKS_TO_RECRUIT = 5
 
+# Successful-talk rank for each dialogue disposition. ``Recruitment.talks`` is
+# derived from this table so the DFA state stays authoritative.
+DISPOSITION_TALKS: Mapping[Disposition, int] = MappingProxyType(
+    {
+        Disposition.HOSTILE: 0,
+        Disposition.GUARDED: 1,
+        Disposition.LISTENING: 2,
+        Disposition.RECEPTIVE: 3,
+        Disposition.TRUSTING: 4,
+        Disposition.RECRUITED: TALKS_TO_RECRUIT,
+    }
+)
+
 # --- Phase 5 time and check constants --------------------------------------
 
 # The player has 90 minutes until the ending check. One minute is one unit.
@@ -141,23 +170,38 @@ SPEAR_RECIPE: frozenset[Item] = frozenset(
 class Recruitment:
     """Progress toward talking the Neighbor down.
 
-    Recruitment is dormant in Phase 5: the data structure and the ``talk``
-    command are reserved, but no engine path reaches ``recruited``. ``recruited``
-    requires both a won engagement and five successful talks.
+    ``engagement_won`` records the won encounter. ``disposition`` is the
+    current state of the separate dialogue DFA (``data/dialogue.fsm``), and
+    ``talks`` is derived from it. Keeping the DFA state authoritative avoids a
+    hidden counter that could drift from the automaton.
     """
 
     engagement_won: bool = False
-    talks: int = 0
+    disposition: Disposition = Disposition.HOSTILE
 
     def __post_init__(self) -> None:
-        if not 0 <= self.talks <= TALKS_TO_RECRUIT:
-            raise ValueError(
-                f"talks must be between 0 and {TALKS_TO_RECRUIT}"
-            )
+        if not isinstance(self.disposition, Disposition):
+            raise TypeError("disposition must be a Disposition")
+
+    @property
+    def talks(self) -> int:
+        """Successful-talk rank implied by the current disposition."""
+
+        return DISPOSITION_TALKS[self.disposition]
 
     @property
     def recruited(self) -> bool:
-        return self.engagement_won and self.talks >= TALKS_TO_RECRUIT
+        return (
+            self.engagement_won
+            and self.disposition is Disposition.RECRUITED
+        )
+
+
+class EncounterPhase(Enum):
+    """How the active encounter is being resolved."""
+
+    HOSTILE = "hostile"
+    SUBDUED = "subdued"
 
 
 @dataclass(frozen=True)
@@ -167,10 +211,14 @@ class Encounter:
     ``room`` is the common room the player just entered and ``origin`` is the
     room they came from. The origin is used when the player loses the
     engagement and is pushed back. Encounter rooms are never the apartment.
+
+    ``phase`` starts ``HOSTILE``. A won engagement moves it to ``SUBDUED``;
+    the Neighbor stays in the room so the player can talk them down.
     """
 
     room: Room
     origin: Room
+    phase: EncounterPhase = EncounterPhase.HOSTILE
 
     def __post_init__(self) -> None:
         if self.room is Room.APARTMENT:
@@ -238,6 +286,13 @@ class World:
                 raise ValueError("the player must be in the encounter room")
             if self.neighbor_room is not self.encounter.room:
                 raise ValueError("the neighbor must be in the encounter room")
+            if (
+                self.encounter.phase is EncounterPhase.SUBDUED
+                and not self.recruitment.engagement_won
+            ):
+                raise ValueError(
+                    "a subdued encounter requires a won engagement"
+                )
 
     @property
     def objectives(self) -> frozenset[Objective]:

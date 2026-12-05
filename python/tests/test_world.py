@@ -16,7 +16,9 @@ from tsi.world import (
     ROOM_EXITS,
     ROOM_ITEMS,
     START_MINUTES,
+    Disposition,
     Encounter,
+    EncounterPhase,
     Item,
     LadderState,
     Objective,
@@ -163,26 +165,44 @@ def test_outcome_values() -> None:
 
 
 @pytest.mark.parametrize(
-    "engagement_won,talks,recruited",
+    "engagement_won,disposition,recruited",
     [
-        (False, 0, False),
-        (False, 5, False),
-        (True, 0, False),
-        (True, 4, False),
-        (True, 5, True),
+        (False, Disposition.HOSTILE, False),
+        (False, Disposition.RECRUITED, False),
+        (True, Disposition.HOSTILE, False),
+        (True, Disposition.TRUSTING, False),
+        (True, Disposition.RECRUITED, True),
     ],
 )
 def test_recruitment_truth_table(
-    engagement_won: bool, talks: int, recruited: bool
+    engagement_won: bool, disposition: Disposition, recruited: bool
 ) -> None:
-    progress = Recruitment(engagement_won=engagement_won, talks=talks)
+    progress = Recruitment(
+        engagement_won=engagement_won, disposition=disposition
+    )
     assert progress.recruited is recruited
 
 
-@pytest.mark.parametrize("talks", [-1, 6])
-def test_recruitment_rejects_out_of_range_talks(talks: int) -> None:
-    with pytest.raises(ValueError):
-        Recruitment(talks=talks)
+@pytest.mark.parametrize(
+    "disposition,talks",
+    [
+        (Disposition.HOSTILE, 0),
+        (Disposition.GUARDED, 1),
+        (Disposition.LISTENING, 2),
+        (Disposition.RECEPTIVE, 3),
+        (Disposition.TRUSTING, 4),
+        (Disposition.RECRUITED, 5),
+    ],
+)
+def test_recruitment_talks_are_derived_from_disposition(
+    disposition: Disposition, talks: int
+) -> None:
+    assert Recruitment(disposition=disposition).talks == talks
+
+
+def test_recruitment_rejects_a_non_disposition() -> None:
+    with pytest.raises(TypeError):
+        Recruitment(disposition="HOSTILE")  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -193,7 +213,12 @@ def test_recruitment_rejects_out_of_range_talks(talks: int) -> None:
         ({"ladder": LadderState.BROKEN}, Objective.FIRE_ESCAPE_BROKEN),
         ({"inventory": frozenset({Item.SPEAR})}, Objective.SPEAR_BUILT),
         (
-            {"recruitment": Recruitment(engagement_won=True, talks=5)},
+            {
+                "recruitment": Recruitment(
+                    engagement_won=True,
+                    disposition=Disposition.RECRUITED,
+                )
+            },
             Objective.NEIGHBOR_RECRUITED,
         ),
     ],
@@ -213,7 +238,9 @@ def test_all_objectives_score_five() -> None:
         window=SurfaceState.BARRICADED,
         ladder=LadderState.BROKEN,
         inventory=frozenset({Item.SPEAR}),
-        recruitment=Recruitment(engagement_won=True, talks=5),
+        recruitment=Recruitment(
+            engagement_won=True, disposition=Disposition.RECRUITED
+        ),
     )
     assert world.objectives == frozenset(Objective)
     assert world.security_rating == 5
@@ -285,6 +312,37 @@ def test_encounter_accepts_an_adjacent_common_room() -> None:
     encounter = Encounter(room=Room.LAUNDRY, origin=Room.APARTMENT)
     assert encounter.room is Room.LAUNDRY
     assert encounter.origin is Room.APARTMENT
+    assert encounter.phase is EncounterPhase.HOSTILE
+
+
+def test_world_requires_a_won_engagement_for_a_subdued_encounter() -> None:
+    with pytest.raises(ValueError):
+        replace(
+            initial_world(),
+            player_room=Room.LAUNDRY,
+            neighbor_room=Room.LAUNDRY,
+            encounter=Encounter(
+                room=Room.LAUNDRY,
+                origin=Room.APARTMENT,
+                phase=EncounterPhase.SUBDUED,
+            ),
+        )
+
+
+def test_world_accepts_a_subdued_encounter_after_a_win() -> None:
+    world = replace(
+        initial_world(),
+        player_room=Room.LAUNDRY,
+        neighbor_room=Room.LAUNDRY,
+        recruitment=Recruitment(engagement_won=True),
+        encounter=Encounter(
+            room=Room.LAUNDRY,
+            origin=Room.APARTMENT,
+            phase=EncounterPhase.SUBDUED,
+        ),
+    )
+    assert world.encounter is not None
+    assert world.encounter.phase is EncounterPhase.SUBDUED
 
 
 def test_encounter_rejects_the_apartment() -> None:

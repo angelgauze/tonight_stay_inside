@@ -105,6 +105,7 @@ def test_shipped_vocabularies() -> None:
         "room": frozenset({"apartment", "laundry", "roof", "reception", "janitor"}),
         "target": frozenset({"door", "window", "ladder"}),
         "craftable": frozenset({"spear"}),
+        "approach": frozenset({"calm", "apologize", "reason", "threaten"}),
     }
 
 
@@ -160,7 +161,13 @@ def test_uppercase_vocabulary_word_is_rejected(tmp_path: Path) -> None:
         ("craft spear", "craft", (("craftable", "spear"),), True, "action"),
         ("status", "status", (), False, "info"),
         ("wait", "wait", (), True, "action"),
-        ("talk", "talk", (), True, "action"),
+        (
+            "talk calm",
+            "talk",
+            (("approach", "calm"),),
+            True,
+            "action",
+        ),
         ("engage", "engage", (), True, "action"),
         ("flee laundry", "flee", (("room", "laundry"),), True, "action"),
         ("quit", "quit", (), False, "quit"),
@@ -343,7 +350,38 @@ def test_invalid_input_never_returns_a_command() -> None:
 
 
 def test_talk_is_syntactically_valid_and_time_consuming() -> None:
-    result = parse("talk", GRAMMAR)
+    result = parse("talk calm", GRAMMAR)
     assert isinstance(result, Command)
     assert result.consumes_turn is True
     assert result.kind == "action"
+
+
+@pytest.mark.parametrize(
+    "line,approach",
+    [
+        ("talk calm", "calm"),
+        ("talk apologize", "apologize"),
+        ("talk reason", "reason"),
+        ("talk threaten", "threaten"),
+        ("talk CALM", "calm"),
+    ],
+)
+def test_talk_accepts_every_approach(line: str, approach: str) -> None:
+    result = parse(line, GRAMMAR)
+    assert isinstance(result, Command)
+    assert result.name == "talk"
+    assert result.arg("approach") == approach
+
+
+def test_talk_requires_an_approach() -> None:
+    result = parse("talk", GRAMMAR)
+    assert isinstance(result, ParseError)
+    assert result.kind == "incomplete"
+    assert result.message == "error: talk needs an approach"
+
+
+def test_talk_rejects_an_unknown_approach() -> None:
+    result = parse("talk angry", GRAMMAR)
+    assert isinstance(result, ParseError)
+    assert result.kind == "bad_slot"
+    assert result.message == "error: 'angry' is not a valid approach"

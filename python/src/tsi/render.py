@@ -16,6 +16,7 @@ from tsi.world import (
     ITEM_BONUS,
     ROOM_EXITS,
     VICTORY_RATING,
+    EncounterPhase,
     Item,
     Objective,
     Outcome,
@@ -89,7 +90,8 @@ HELP_LINES: tuple[str, ...] = (
     "  inventory                  list carried items",
     "  status                     show status and objectives",
     "  wait                       pass 3 minutes",
-    "  talk                       unavailable",
+    "  talk <approach>            talk the neighbor down (after subduing, 1 min)",
+    "                             approach: calm, apologize, reason, threaten",
     "  engage                     fight the neighbor (encounter only, 1 min)",
     "  flee <room>                escape (encounter only, 2-3 min)",
     "  quit                       leave the game",
@@ -390,6 +392,12 @@ class Renderer:
             self._encounter_panel(world)
 
     def _encounter_panel(self, world: World) -> None:
+        encounter = world.encounter
+        assert encounter is not None
+        if encounter.phase is EncounterPhase.SUBDUED:
+            self._dialogue_panel(world)
+            return
+
         self.emit(self.styler.paint("danger", "ENCOUNTER"))
         self.emit("The neighbor is here.")
         targets = flee_targets(world)
@@ -417,6 +425,21 @@ class Renderer:
         else:
             self.emit("Item bonus: none (target 10)")
 
+    def _dialogue_panel(self, world: World) -> None:
+        disposition = world.recruitment.disposition.value.lower()
+        self.emit(self.styler.paint("warning", "NEIGHBOR"))
+        self.emit("The neighbor is subdued but wary.")
+        self.emit(f"Disposition: {disposition}")
+        self.emit(f"Progress: {world.recruitment.talks}/5")
+        options = "talk calm | talk apologize | talk reason | talk threaten"
+        targets = flee_targets(world)
+        if targets:
+            exits = ", ".join(ROOM_NAMES[room] for room in targets)
+            self.emit(f"Options: {options} | flee <room>")
+            self.emit("Exits: " + exits)
+        else:
+            self.emit(f"Options: {options} (no escape)")
+
     def effect_text(self, effect: Effect) -> str:
         kind = effect.kind
         if kind == "moved" and effect.detail is not None:
@@ -432,6 +455,25 @@ class Renderer:
             return self.styler.paint(
                 "success",
                 f"You take the {name} back from the {surface}.",
+            )
+        if kind == "talk_advanced" and effect.detail is not None:
+            return self.styler.paint(
+                "success",
+                f"The neighbor is now {effect.detail.lower()}.",
+            )
+        if kind == "talk_stalled" and effect.detail is not None:
+            return self.styler.paint(
+                "muted",
+                f"The neighbor remains {effect.detail.lower()}.",
+            )
+        if kind == "talk_regressed" and effect.detail is not None:
+            return self.styler.paint(
+                "warning",
+                f"The neighbor is now {effect.detail.lower()}.",
+            )
+        if kind == "recruited":
+            return self.styler.paint(
+                "success", "The neighbor agrees to help you."
             )
         if kind == "used_couch":
             return self.styler.paint(
@@ -458,7 +500,7 @@ class Renderer:
             )
         if kind == "engage_won":
             return self.styler.paint(
-                "success", "You drive the neighbor out of the room."
+                "success", "You overpower the neighbor. They are subdued."
             )
         if kind == "engage_lost" and effect.detail is not None:
             return self.styler.paint(

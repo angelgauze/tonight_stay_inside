@@ -1,12 +1,14 @@
 """Game engine: command dispatch, turn pipeline, encounters, and endings.
 
 The engine is the only mutable session object. It owns the current immutable
-``World`` snapshot, the Neighbor DFA state, and the PRNG. It returns structured
-``EngineResult`` values rather than text, so rendering stays in a later module.
+``World`` snapshot, the Neighbor DFA state, the dialogue DFA, and the PRNG. It
+returns structured ``EngineResult`` values rather than text, so rendering stays
+in a later module.
 
-Phase 5 scope: exploration actions, occupied-room encounters, d20 checks with
-equipment bonuses, the 90-minute countdown, and the ending policy. Recruitment
-is dormant. See ``docs/spec/turn-order.md`` and ``docs/spec/commands.md``.
+Scope: exploration actions, occupied-room encounters, d20 checks with equipment
+bonuses, the 90-minute countdown, the ending policy, and the five-talk
+recruitment dialogue. See ``docs/spec/turn-order.md`` and
+``docs/spec/commands.md``.
 """
 
 from __future__ import annotations
@@ -23,10 +25,15 @@ from tsi.commands import (
     load_default as load_grammar,
     parse,
 )
-from tsi.fsm import Machine, load_default as load_machine
+from tsi.fsm import (
+    Machine,
+    load_default as load_machine,
+    load_dialogue,
+)
 from tsi.rng import Rng
 from tsi.world import (
     COMMON_ROOMS,
+    DISPOSITION_TALKS,
     ENCOUNTER_MINUTES,
     ENGAGE_TARGET,
     EXPLORATION_MINUTES,
@@ -34,7 +41,9 @@ from tsi.world import (
     ROOM_EXITS,
     SPEAR_RECIPE,
     VICTORY_RATING,
+    Disposition,
     Encounter,
+    EncounterPhase,
     Item,
     LadderState,
     Outcome,
@@ -165,11 +174,16 @@ class Engine:
         seed: int = 42,
         world: World | None = None,
         dfa_state: str | None = None,
+        *,
+        dialogue: Machine | None = None,
     ) -> None:
         if dfa_state is not None and dfa_state not in machine.states:
             raise ValueError(f"unknown DFA state {dfa_state!r}")
         self._machine = machine
         self._grammar = grammar
+        self._dialogue = (
+            dialogue if dialogue is not None else load_dialogue()
+        )
         self._rng = Rng(seed)
         self._seed = seed
         self._world = world if world is not None else initial_world()
@@ -186,6 +200,7 @@ class Engine:
             load_machine(data_dir),
             load_grammar(data_dir),
             seed=seed,
+            dialogue=load_dialogue(data_dir),
         )
 
     @property
@@ -346,7 +361,7 @@ class Engine:
         if command.name == "craft":
             return self._do_craft(command)
         if command.name == "talk":
-            return self._do_talk()
+            return self._do_talk(command)
         if command.name == "engage":
             return "error: there is no one to engage"
         if command.name == "flee":
@@ -354,12 +369,18 @@ class Engine:
         raise AssertionError(f"unhandled command {command.name!r}")
 
     def _resolve_encounter(self, command: Command) -> _Action | str:
+        encounter = self._world.encounter
+        assert encounter is not None
         if command.name == "engage":
+            if encounter.phase is EncounterPhase.SUBDUED:
+                return "error: the neighbor is already subdued"
             return self._do_engage()
         if command.name == "flee":
             return self._do_flee(command)
         if command.name == "talk":
-            return "error: you cannot talk right now"
+            if encounter.phase is not EncounterPhase.SUBDUED:
+                return "error: subdue the neighbor first"
+            return self._do_talk(command)
         return "error: deal with the neighbor first"
 
     def _do_go(self, command: Command) -> _Action | str:
@@ -373,8 +394,19 @@ class Engine:
             return "error: the door is blocked"
 
         minutes = _spend(world.minutes_remaining, EXPLORATION_MINUTES)
-        if self._dfa_state == "PROWLING" and world.neighbor_room is room:
-            encounter = Encounter(room=room, origin=world.player_room)
+        if (
+            self._dfa_state == "PROWLING"
+            and world.neighbor_room is room
+            and not world.recruitment.recruited
+        ):
+            phase = (
+                EncounterPhase.SUBDUED
+                if world.recruitment.engagement_won
+                else EncounterPhase.HOSTILE
+            )
+            encounter = Encounter(
+                room=room, origin=world.player_room, phase=phase
+            )
             return _Action(
                 replace(
                     world,
@@ -574,14 +606,65 @@ class Engine:
             effect=Effect("crafted_spear"),
         )
 
-    def _do_talk(self) -> _Action | str:
+    def _do_talk(self, command: Command) -> _Action | str:
         world = self._world
+        if world.recruitment.recruited:
+            return "error: the neighbor is already on your side"
+
+        encounter = world.encounter
+        if encounter is None or encounter.phase is not EncounterPhase.SUBDUED:
+            if (
+                world.neighbor_room is not None
+                and world.neighbor_room is world.player_room
+            ):
+                return "error: subdue the neighbor first"
+            return "error: there is no one to talk to"
+
+        approach = _require_arg(command, "approach").upper()
+        current = world.recruitment.disposition
+        next_disposition = Disposition(
+            self._dialogue.step(current.value, approach)
+        )
+        recruitment = replace(
+            world.recruitment, disposition=next_disposition
+        )
+        minutes = _spend(world.minutes_remaining, ENCOUNTER_MINUTES)
+
+        if next_disposition is Disposition.RECRUITED:
+            return _Action(
+                replace(
+                    world,
+                    recruitment=recruitment,
+                    encounter=None,
+                    minutes_remaining=minutes,
+                ),
+                None,
+                suppress_dfa=True,
+                effect=Effect("recruited"),
+            )
+
         if (
-            world.neighbor_room is not None
-            and world.neighbor_room is world.player_room
+            DISPOSITION_TALKS[next_disposition]
+            > DISPOSITION_TALKS[current]
         ):
-            return "error: you cannot talk right now"
-        return "error: there is no one to talk to"
+            kind = "talk_advanced"
+        elif (
+            DISPOSITION_TALKS[next_disposition]
+            < DISPOSITION_TALKS[current]
+        ):
+            kind = "talk_regressed"
+        else:
+            kind = "talk_stalled"
+        return _Action(
+            replace(
+                world,
+                recruitment=recruitment,
+                minutes_remaining=minutes,
+            ),
+            None,
+            suppress_dfa=True,
+            effect=Effect(kind, next_disposition.value),
+        )
 
     def _do_engage(self) -> _Action | str:
         world = self._world
@@ -597,8 +680,12 @@ class Engine:
             return _Action(
                 replace(
                     world,
-                    encounter=None,
-                    neighbor_room=None,
+                    encounter=replace(
+                        encounter, phase=EncounterPhase.SUBDUED
+                    ),
+                    recruitment=replace(
+                        world.recruitment, engagement_won=True
+                    ),
                     minutes_remaining=_spend(
                         world.minutes_remaining, ENCOUNTER_MINUTES
                     ),

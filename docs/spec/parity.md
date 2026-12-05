@@ -93,7 +93,9 @@ catches an implementation bug rather than ratifying one.
 
 `tests/parity/dfa.txt` and `data/commands.dfa` are separate artifacts for
 separate machines: the Neighbor DFA and the command grammar. They must not be
-merged or renamed without an approved specification change.
+merged or renamed without an approved specification change. The recruitment
+dialogue DFA in `data/dialogue.fsm` is a third, independent machine validated by
+`python/tools/validate_fsm.py`; it is not part of the Neighbor parity dump.
 
 Menu parity cases pass `--menu-only` so they stop after the selection line.
 Java and C++ accept the flag and ignore it until their turn loops exist. Game
