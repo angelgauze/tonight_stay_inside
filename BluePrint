@@ -47,10 +47,39 @@ and eliminate the dangerous entity.
  (If player is outside of the apartment) You begin to loud but distant footsteps, ITS HIM! you bolt towards your apartment and hold the door back for dear life, the struggle goes on for a
  few minutes before you sense it leave.
 
- (If player is inside of the apartment but didn't block the door) You hear a creak at the door and without thinking run over to hold it down but not before catching a glimpse of a Grining
- Maniac. The two of you fight over the door in a tug of war before you feel the door shut and for a moment you think it gave up.
+ (If player is inside of the apartment but didn't block the door) You hear a creak at the door and without thinking run over to hold it down but not before catching a glimpse of a smile. 
+ The two of you fight over the door in a tug of war before you feel the door shut and for a moment you think it gave up.
 
- (If the Door is blocked) You hear t
+ (If the Door is blocked) [Win condition + 1] You hear The turning of a door knob, your front door knob to be specific and you instictively cover your mouth in hopes that whatever it is will think no one's home
+ and leave. With the couch and blocking the door it goes at it for a while with a few breaks in between till it seemingly gives up.
+
+ [Next Line] For a moment you breath a sigh of releaf until...
+
+ 2. Fire Escape
+ (If Fire Escape is present) You hear something going down the fire escape you turn around and see...
+
+ (If Fire Escape is Destroyed) [Win condition +1] You hear a load thud, and as you turn around you see that it didn't quite stick the landing but fall off either. It strugles a bit to climb back up but
+ eventually it regains its footing.
+
+ [Next Line] A Grining Maniac right outside your window brandishing a hammer.
+
+ 3. Window
+ (If Window is uncovered) With its hammer it smashes your window with little effort
+
+ (If Window is barricaded) [Win condition +1] it wails at your barricade till the screws give out
+
+ [Next Line] The Grining Maniac makes their way into your apartment.
+
+ (If Win condition => 3) Then suddenly a police a helicopter shows up and 
+
+  
+
+  4. Spear
+
+  
+
+  5. Neighbor
+
 
 3. The Bad Neighbor
 

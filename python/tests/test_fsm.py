@@ -10,7 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from tsi.fsm import FsmError, ROLL_EVENTS, load_default, load_machine
+from tsi.commands import load_default as load_grammar
+from tsi.fsm import (
+    FsmError,
+    ROLL_EVENTS,
+    load_default,
+    load_dialogue,
+    load_machine,
+)
+from tsi.world import Disposition
 
 
 def write(tmp_path: Path, name: str, text: str) -> Path:
@@ -22,8 +30,70 @@ def write(tmp_path: Path, name: str, text: str) -> Path:
 def test_shipped_machine_is_valid() -> None:
     machine = load_default()
     assert machine.start == "ASLEEP"
-    assert machine.terminal == {"GONE", "INSIDE"}
+    assert machine.terminal == {"GONE"}
+    assert len(machine.states) == 6
+    assert len(machine.events) == 8
+    assert len(machine.delta) == 48
     assert len(machine.delta) == len(machine.states) * len(machine.events)
+
+
+def test_shipped_dialogue_machine_is_valid() -> None:
+    machine = load_dialogue()
+    assert machine.start == "HOSTILE"
+    assert machine.terminal == {"RECRUITED"}
+    assert len(machine.states) == 6
+    assert len(machine.events) == 4
+    assert len(machine.delta) == 24
+    assert len(machine.delta) == len(machine.states) * len(machine.events)
+    assert machine.roll_receiving_states() == ()
+
+
+def test_dialogue_states_match_the_disposition_enum() -> None:
+    machine = load_dialogue()
+    assert set(machine.states) == {disposition.value for disposition in Disposition}
+
+
+def test_dialogue_events_match_the_approach_vocabulary() -> None:
+    machine = load_dialogue()
+    grammar = load_grammar()
+    assert {event.lower() for event in machine.events} == grammar.vocab["approach"]
+
+
+def test_dialogue_advances_in_five_successful_talks() -> None:
+    machine = load_dialogue()
+    state = machine.start
+    for event in ("APOLOGIZE", "CALM", "REASON", "CALM", "APOLOGIZE"):
+        state = machine.step(state, event)
+    assert state == "RECRUITED"
+
+
+def test_dialogue_threat_regresses_one_state() -> None:
+    machine = load_dialogue()
+    assert machine.step("GUARDED", "THREATEN") == "HOSTILE"
+    assert machine.step("LISTENING", "THREATEN") == "GUARDED"
+    assert machine.step("RECEPTIVE", "THREATEN") == "LISTENING"
+    assert machine.step("TRUSTING", "THREATEN") == "RECEPTIVE"
+
+
+def test_dialogue_terminal_state_is_absorbing() -> None:
+    machine = load_dialogue()
+    for event in machine.events:
+        assert machine.step("RECRUITED", event) == "RECRUITED"
+
+
+def test_shipped_machine_has_no_break_in_states() -> None:
+    machine = load_default()
+    for removed in ("PROBING_DOOR", "PROBING_WINDOW", "BREAKING_IN", "INSIDE"):
+        assert removed not in machine.states
+    for removed in (
+        "PLAYER_HIDE",
+        "PLAYER_BARRICADE",
+        "PLAYER_LOCK",
+        "SURFACE_OPEN",
+        "SURFACE_SECURED",
+        "SURFACE_BARRICADED",
+    ):
+        assert removed not in machine.events
 
 
 def test_shipped_delta_is_total() -> None:
@@ -38,7 +108,10 @@ def test_step_follows_the_table() -> None:
     assert machine.step("ASLEEP", "TURN_END") == "STIRRING"
     assert machine.step("STIRRING", "TURN_END") == "PROWLING"
     assert machine.step("PROWLING", "TURN_END") == "DECIDING"
-    assert machine.step("PROWLING", "PLAYER_NOISE") == "PROBING_DOOR"
+    assert machine.step("PROWLING", "PLAYER_NOISE") == "PROWLING"
+    assert machine.step("DECIDING", "ROLL_6") == "RETREAT"
+    assert machine.step("RETREAT", "PLAYER_NOISE") == "PROWLING"
+    assert machine.step("RETREAT", "TURN_END") == "GONE"
 
 
 def test_deciding_is_the_only_roll_receiver() -> None:

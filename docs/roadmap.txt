@@ -1,0 +1,678 @@
+TONIGHT, STAY INSIDE
+UPDATED DEVELOPMENT ROADMAP
+================================
+
+PURPOSE
+-------
+This roadmap updates the remaining development work to account for the proposed
+reactive Neighbor AI and turn-based survival encounters.
+
+IMPORTANT PROJECT CONSTRAINTS
+------------------------------
+- Implement in Python first.
+- Keep gameplay data-driven where practical.
+- Preserve the existing Neighbor DFA unless a specification change is approved.
+  (Approved in Phase 5: the DFA was rewritten from 10/14/140 to 6 states,
+  8 events, and 48 transitions; see the Phase 5 implementation record below.)
+- Do not replace the existing DFA with an ad-hoc FSM. The approved rewrite is
+  still a data-driven DFA, not a hard-coded state machine.
+- The DFA remains the authority for the Neighbor's high-level behavioral state.
+- The game engine owns world changes, time advancement, and coordination.
+- The encounter system owns tactical turns, player choices, enemy intentions,
+  and encounter resolution.
+- Recruitment remains a separate gameplay process using the existing
+  state/event model.
+- Phase 5 and Phase 6 are implemented in Python. Java and C++ remain menu-only
+  until their turn loops are ported.
+- The actual Phase 4 code must be inspected before finalizing interfaces.
+  This roadmap does not assume unverified class, function, or module names.
+
+============================================================
+1. UPDATED DEVELOPMENT ROADMAP
+============================================================
+
+PHASE 0 — SPECIFICATION AND DOCUMENTATION
+Status: COMPLETE
+Establish game rules, architecture, DFA specification, command grammar, and
+development constraints.
+
+PHASE 1 — BASELINE REPAIR
+Status: COMPLETE
+Repair the original menu and intro behavior.
+
+PHASE 2 — COMMAND PARSER
+Status: COMPLETE
+Implement the ten supported commands, grammar, validation, and parsing tests.
+
+PHASE 3 — WORLD MODEL
+Status: COMPLETE
+Implement immutable world snapshots, rooms, items, surfaces, objectives, and
+recruitment data structures.
+
+PHASE 4 — GAME ENGINE FOUNDATIONS
+Status: COMPLETE
+Connect the parser, world model, Neighbor DFA, RNG, player movement, command
+effects, and turn processing.
+
+PHASE 5 — GAMEPLAY SYSTEMS
+Status: IMPLEMENTED IN PYTHON (reduced scope; see the implementation record
+below). The detailed subsections that follow are the original planning text;
+where they conflict with the record, the record and docs/spec/ win.
+
+Goal:
+Turn the existing foundations into a playable survival game. The Neighbor
+becomes a reactive antagonist, and encounters become tactical, turn-based
+sequences without replacing the existing DFA.
+
+PHASE 5.0 — PHASE 4 INTEGRATION AUDIT
+Purpose: Understand the actual implementation before designing new systems.
+
+Tasks:
+- Inspect the current Phase 4 code and tests.
+- Identify the existing DFA interface, state/event definitions, transition
+  handling, and invariants.
+- Identify how game turns and time-consuming actions are processed.
+- Identify how room occupancy, movement, RNG, player actions, and world
+  snapshots are represented.
+- Identify existing objective, item, crafting, and recruitment structures.
+- Document the interfaces Phase 5 systems must use.
+- Identify missing capabilities without silently changing Phase 4 behavior.
+
+Exit criteria:
+- An integration note describes the real Phase 4 interfaces.
+- Existing Phase 4 tests pass unchanged.
+- Required changes to existing behavior are documented and approved.
+
+PHASE 5.1 — NEIGHBOR BEHAVIOR AND ENCOUNTER TRIGGERS
+Purpose: Connect the existing Neighbor DFA to player-visible world events.
+
+Tasks:
+- Preserve the existing 10-state, 14-event, 140-transition DFA.
+- Define how time advancement and player actions produce DFA events.
+- Define how the engine checks room occupancy and detects encounters.
+- Define what the Neighbor can know: current player location, last known
+  location, detected noise, or other stimuli, if supported by the approved
+  design.
+- Decide whether encounters only begin when the player enters an occupied
+  room, or whether the Neighbor can pursue and initiate an encounter.
+- Ensure the Neighbor cannot act or move in ways prohibited by the DFA or
+  encounter rules.
+- Keep randomized room selection in RNG/movement logic; do not make the DFA
+  nondeterministic.
+
+Exit criteria:
+- DFA transitions use the existing event mechanism.
+- Encounter triggers are deterministic and testable.
+- Pursuit is explicitly specified before it is implemented.
+
+PHASE 5.2 — ENCOUNTER FLOW AND TURN CONTROL
+Purpose: Create a controlled encounter sequence that interrupts exploration.
+
+Tasks:
+- Define the exact conditions that start and end an encounter.
+- Define encounter turn order.
+- Define when the Neighbor selects and reveals an intention.
+- Define when the player selects an action.
+- Define how an action is resolved and how the Neighbor responds.
+- Prevent autonomous roaming during player decision-making or halfway
+  through an encounter round.
+- Define fleeing, valid destinations, and failure cases.
+- Define how an encounter returns control to exploration.
+- Define what happens to the room action the player intended to perform.
+
+Proposed encounter sequence (subject to approval):
+  1. Encounter begins.
+  2. Neighbor's intention is selected and communicated.
+  3. Player chooses an action.
+  4. Player action is resolved.
+  5. Neighbor response is resolved, if applicable.
+  6. Encounter end conditions are checked.
+  7. If unresolved, another round begins; otherwise return to exploration.
+
+Exit criteria:
+- Turn order and interruption rules are documented.
+- No duplicate or unintended Neighbor turns occur.
+- Tests cover success, failure, escape, and invalid actions.
+
+PHASE 5.3 — TACTICAL PLAYER ACTIONS AND ENEMY INTENTIONS
+Purpose: Make encounters depend on player decisions rather than one roll.
+
+Proposed player actions:
+- Brace: prepare to absorb or reduce an incoming attack.
+- Feint: attempt to make the Neighbor commit or expose an opening.
+- Distract: use an item or environmental object to redirect attention.
+- Drive Back: attempt to force the Neighbor out of the room.
+- Flee: attempt to escape into a valid connected room.
+
+Proposed Neighbor intentions:
+- Approach: close distance or improve position.
+- Lunge: attempt a forceful attack or shove.
+- Guard: protect against a direct action.
+- Block: interfere with an attempted escape.
+- Recover: regain balance or recover from a disadvantage.
+
+Tasks:
+- Specify action preconditions, outcomes, costs, and failure behavior.
+- Specify which Neighbor states permit each intention.
+- Specify how the Neighbor chooses an intention.
+- Communicate intentions before the player decides.
+- Ensure each action has a meaningful purpose and counterplay.
+- Keep the initial action and intention lists small.
+
+Important:
+These actions and intentions are proposals, not finalized rules. Do not
+implement them as fixed mechanics until their effects and interactions have
+been specified and approved.
+
+Exit criteria:
+- Each action and intention has a written rule.
+- Invalid actions are rejected consistently.
+- Player choices produce meaningfully different outcomes.
+
+PHASE 5.4 — D20 CHECKS, EQUIPMENT, AND ENCOUNTER EFFECTS
+Purpose: Retain the established d20 mechanic while supporting tactical
+advantages and equipment.
+
+Existing rules to preserve:
+- The player rolls 1d20.
+- A result of at least 10 wins the existing engagement check.
+- Equipment can modify the roll.
+- Use the highest applicable item bonus rather than stacking every item bonus,
+  unless a revised rule is explicitly approved.
+
+Proposed extension:
+  final result = d20 roll + highest applicable item bonus
+                 + approved tactical modifier
+
+Tasks:
+- Define which actions call for a d20 check.
+- Define applicable item bonuses for each check.
+- Define how tactical conditions such as an opening affect a check.
+- Define critical or exceptional results only if needed.
+- Define failed-check consequences.
+- Use the existing RNG abstraction for reproducible tests.
+
+Important:
+Tactical modifiers and new success/failure bands are proposals. Do not
+silently change the existing target of 10.
+
+Exit criteria:
+- Roll calculations are centralized and testable.
+- Equipment bonuses are applied consistently.
+- Seeded RNG tests reproduce encounter outcomes.
+
+PHASE 5.5 — ENCOUNTER RESOURCES AND STATUS EFFECTS
+Purpose: Give tactical decisions consequences without turning the game into
+a conventional health-based RPG.
+
+Proposed lightweight mechanics:
+- Player composure: represents the player's ability to maintain footing.
+- Neighbor conditions: temporary effects such as off-balance, exposed,
+  intimidated, or recovering.
+
+Tasks:
+- Decide whether composure is needed for the first playable version.
+- If approved, define its starting value, loss conditions, recovery, and
+  zero-value consequence.
+- Define duration and removal conditions for status effects.
+- Ensure status effects interact with actions through explicit rules.
+- Avoid adding health, stamina, or multiple resource bars without a clear need.
+
+Exit criteria:
+- Every resource and status effect has a clear purpose.
+- No effect persists indefinitely by accident.
+- Encounter state is reset or retained according to documented rules.
+
+PHASE 5.6 — CRAFTING AND DEFENSIVE OBJECTIVES
+Purpose: Implement the five established defensive objectives and prerequisites.
+
+The five objectives remain:
+1. Barricade the door using the couch.
+2. Barricade the window using metal panels.
+3. Disable the fire escape by unscrewing its ladder.
+4. Build a spear by combining the mop, kitchen knife, and duct tape.
+5. Recruit the Neighbor after winning an engagement and completing five
+   successful talk interactions.
+
+Tasks:
+- Implement item acquisition and prerequisite validation.
+- Implement crafting and item consumption/retention rules.
+- Implement objective completion and security-rating updates.
+- Preserve the door barricade's consequence: the player can no longer exit
+  after completing it.
+- Ensure an encounter that interrupts a room action prevents that action
+  from completing.
+- Prevent objectives from being completed repeatedly for extra security.
+- Keep objective rules and item recipes data-driven where practical.
+
+Exit criteria:
+- Each objective has tested prerequisites and effects.
+- Security progress updates exactly once per completed objective.
+- Required item and location constraints cannot be bypassed.
+
+PHASE 5.7 — RECRUITMENT INTERACTIONS
+Purpose: Turn the five-talk requirement into a deliberate interaction while
+preserving its established completion condition.
+
+Existing rule:
+- The player must win an engagement with the Neighbor.
+- The player must then complete five successful talk interactions.
+
+Proposed extension:
+- Provide dialogue/approach choices.
+- Let the Neighbor's condition or disposition influence success.
+- A successful interaction advances recruitment progress.
+- An unsuccessful interaction may consume time without advancing progress,
+  if approved.
+
+Tasks:
+- Define when recruitment becomes available.
+- Define valid dialogue actions and success conditions.
+- Define whether failed interactions consume time.
+- Define how five successful interactions are counted.
+- Coordinate the recruited outcome with the existing DFA and recruitment
+  data structures.
+- Complete the recruitment objective exactly once.
+
+Exit criteria:
+- Five successful interactions are required.
+- Invalid recruitment attempts do not advance progress.
+- Recruitment and DFA state remain synchronized.
+
+PHASE 5.8 — COUNTDOWN, WORLD TURNS, AND END CONDITIONS
+Purpose: Make time pressure consistent across exploration, encounters, and
+objectives.
+
+Tasks:
+- Identify the authoritative game-time mechanism in Phase 4.
+- Define the time cost of every time-consuming player action.
+- Define whether an encounter round advances the countdown, and by how much.
+- Define whether failed actions, fleeing, dialogue, and enemy actions consume
+  time.
+- Define when the Neighbor receives an autonomous update.
+- Prevent multiple Neighbor updates for one game-time event.
+- Define the order of clock advancement, Neighbor updates, world effects, and
+  timeout checks.
+- Implement the ending check when the countdown expires.
+- Preserve the survival requirement: complete at least 3 of the 5 defensive
+  objectives before time expires.
+- Implement and test survival and failure outcomes.
+
+Important:
+The exact time cost of tactical rounds and individual actions is not finalized.
+Specify it before implementation.
+
+Exit criteria:
+- Every time-consuming action has a documented cost.
+- Time advances exactly once per applicable action/turn.
+- Timeout cannot be bypassed by entering or remaining in an encounter.
+- The final result correctly checks completed objectives.
+
+PHASE 5 COMPLETION GATE
+Before Phase 5 is complete:
+- All detailed gameplay rules have been approved.
+- The game is playable from opening through an ending.
+- Existing DFA specifications and tests remain valid.
+- Encounter, objective, recruitment, and time systems have automated tests.
+- No unresolved implementation assumptions remain.
+
+PHASE 5 IMPLEMENTATION RECORD (PYTHON)
+--------------------------------------
+Status: COMPLETE for the approved reduced scope. Tests and the DFA validator
+are green; Java and C++ are not ported yet.
+
+Approved design decisions:
+- Encounters are player-initiated only: they begin when the player enters a
+  common room occupied by the Neighbor while the DFA is PROWLING. The Neighbor
+  never pursues.
+- Time is measured in minutes, not turns. Start: 90. Exploration action: 3.
+  Normal encounter round: 1. Flee: 2-3 total. Lost engagement: 8-10 total.
+- The Neighbor DFA is frozen during encounters and encounter-trigger turns: no
+  symbol is fed and no d6 or room draw occurs.
+- The entity is narrative only and has no controller. The countdown, not the
+  Neighbor, ends the run.
+- GONE is terminal for the DFA but does not end the run.
+
+Neighbor DFA rewrite:
+- 6 states: ASLEEP (start), STIRRING, PROWLING, DECIDING, RETREAT, GONE.
+- 8 events: PLAYER_NOISE, TURN_END, ROLL_1..ROLL_6.
+- 48 transitions. ROLL_1..ROLL_5 return to PROWLING; ROLL_6 goes to RETREAT.
+- The break-in chain (PROBING_DOOR, PROBING_WINDOW, BREAKING_IN, INSIDE) and
+  the SURFACE_* / PLAYER_HIDE / PLAYER_BARRICADE / PLAYER_LOCK events were
+  removed. PLAYER_BARRICADE was collapsed into PLAYER_NOISE.
+- Room movement draws from adjacent common rooms, excluding the player's room.
+
+Encounter rules:
+- engage: d20; add the highest carried item bonus (mop +2, spear +5; no
+  stacking). A total of 10 or more forces the Neighbor out. A loss costs 8-10
+  minutes and returns the player to the room they entered from.
+- flee <room>: moves to an adjacent room for 2-3 minutes; the Neighbor stays.
+- Any other gameplay command during an encounter is rejected.
+
+Ending policy:
+- At 0 minutes, security_rating >= 3 is a victory; otherwise a defeat.
+- Once the outcome is set, gameplay commands are rejected with
+  "error: the game is over"; informational commands and quit still work.
+
+Deliberately deferred at the time of Phase 5:
+- Crafting the spear and recruiting the Neighbor. Both are now implemented;
+  recruitment uses the separate `data/dialogue.fsm` machine added after this
+  record.
+- Neighbor awareness/pursuit.
+- The interactive turn loop and renderer, and the Java/C++ ports.
+
+Artifacts:
+- data/neighbor.fsm, data/roll.table, data/commands.txt
+- docs/spec/{fsm,turn-order,commands,parity}.md
+- tests/parity/dfa.txt, produced by python/src/tsi/main.py --dump-fsm
+
+PHASE 6 — RENDERING AND FINAL INTEGRATION
+Status: IMPLEMENTED IN PYTHON (reduced scope; see the implementation record
+below). The detailed subsections are the original planning text; where they
+conflict with the record, the record and docs/spec/ win.
+
+Goal:
+Present the completed gameplay systems clearly through the console interface.
+
+PHASE 6.1 — EXPLORATION AND MAP DISPLAY
+- Render the current room and available exits.
+- Render the building map using the established conceptual layout.
+- Represent the visible Neighbor as 0^0.
+- Display the Neighbor's location only when visibility rules permit.
+- Communicate relevant environmental details and interactable objects.
+
+PHASE 6.2 — ENCOUNTER INTERFACE
+- Display encounter status and round information.
+- Display the Neighbor's announced intention.
+- Display valid player actions and their command syntax.
+- Display relevant item bonuses and tactical conditions.
+- Communicate action results and enemy responses.
+- Reject invalid encounter commands without corrupting encounter state.
+
+PHASE 6.3 — STATUS AND OBJECTIVE DISPLAYS
+- Display inventory.
+- Display completed and incomplete objectives.
+- Display the remaining countdown.
+- Display relevant Neighbor status without exposing hidden information.
+- Display recruitment progress when appropriate.
+
+PHASE 6.4 — FULL GAMEPLAY INTEGRATION
+- Connect exploration, encounters, crafting, objectives, recruitment, and
+  countdown behavior.
+- Ensure all systems use approved Phase 4 interfaces.
+- Ensure the command parser matches its documented grammar.
+- Ensure maps and status displays reflect authoritative world state.
+
+PHASE 6.5 — FINAL TESTING AND VERIFICATION
+- Run all unit and integration tests.
+- Test a complete successful playthrough.
+- Test a complete failed playthrough.
+- Test edge cases involving encounters, timeouts, inventory, and objectives.
+- Verify that the Neighbor DFA remains unchanged unless a separately approved
+  specification revision requires a change.
+- Verify command help and documentation against actual behavior.
+- Fix regressions and document known limitations.
+
+Exit criteria:
+- The console game can be played from start to finish.
+- All displays accurately represent game state.
+- All tests pass.
+- Project documentation matches the final implementation.
+
+PHASE 6 IMPLEMENTATION RECORD (PYTHON)
+--------------------------------------
+Status: COMPLETE for the approved reduced scope. Java and C++ are not ported
+yet.
+
+Implemented:
+- Interactive turn loop in python/src/tsi/game.py: prologue frame, input,
+  engine submission, frame rendering, informational output, endings, EOF and
+  quit handling.
+- Renderer in python/src/tsi/render.py: fixed header, room summary, boxed
+  building map, status block, inventory, look, help, encounter panel, endings,
+  and action-feedback prose.
+- Semantic colour in python/src/tsi/style.py, gated by --no-color, NO_COLOR,
+  non-TTY stdout, TERM=dumb, --script, --dump-sounds, and --dump-fsm.
+- Spear crafting: craft <craftable> in the grammar, recipe in world.py,
+  dispatch in engine.py, and structured Effect feedback. Crafting is allowed
+  anywhere, costs 3 minutes, consumes mop + knife + duct-tape, and completes
+  the spear objective.
+- Menu, intro, and game share the same styler; colour remains
+  presentation-only.
+- --menu-only keeps the existing menu goldens and parity cases menu-only.
+  --script without it now runs the full game.
+- Python tests for style, renderer, turn loop, crafting, and end-to-end
+  victory/defeat goldens.
+- docs/spec/rendering.md and updates to commands, turn-order, parity, menu,
+  README, and AGENTS.
+
+Deliberately deferred at the time of Phase 6:
+- Neighbor recruitment and the talk command. Both are now implemented with the
+  separate `data/dialogue.fsm` machine; the reachable maximum security rating
+  is 5.
+- Tactical encounter intentions and the multi-action encounter proposal.
+- Java and C++ turn loops, renderer, and colour integration.
+
+============================================================
+2. UPDATED GAMEPLAY LOOP
+============================================================
+
+1. EXPLORE
+   Move around the apartment building, inspect rooms, and collect useful
+   items.
+
+2. NEIGHBOR ACTS
+   The Neighbor updates according to the existing DFA and events produced by
+   time-consuming actions or relevant world events.
+
+3. ENCOUNTER
+   If encounter trigger conditions are met, ordinary exploration is
+   interrupted and the encounter system takes control.
+
+4. TACTICAL DECISIONS
+   The player reads the Neighbor's intention and chooses an action. Actions
+   may involve defense, deception, distraction, driving the Neighbor back,
+   using equipment, or fleeing.
+
+5. COMPLETE OBJECTIVES
+   Collect materials, craft equipment, secure the apartment, and potentially
+   recruit the Neighbor.
+
+6. MANAGE TIME AND SURVIVE
+   Time-consuming actions advance the countdown and cause the appropriate
+   world and Neighbor updates.
+
+7. FINAL RESULT
+   When the countdown expires, check whether at least 3 of the 5 defensive
+   objectives have been completed.
+
+8. RETURN TO EXPLORATION
+   If the countdown has not expired and the encounter has ended, return to
+   ordinary exploration.
+
+The Neighbor should be an active source of pressure, but encounters should
+not permanently replace the main survival-preparation loop.
+
+============================================================
+3. ENCOUNTER DESIGN SUMMARY
+============================================================
+
+The proposed encounter is a sequence of tactical decisions, not a single
+Flee-or-Engage prompt followed by one roll.
+
+Proposed round:
+- The Neighbor selects an intention.
+- The intention is communicated to the player.
+- The player chooses one valid action.
+- The action is resolved.
+- The Neighbor responds if the encounter remains active.
+- The system checks whether the encounter has ended.
+- If unresolved, another round begins.
+
+Proposed player actions:
+- Brace: reduce or avoid the effect of an incoming action.
+- Feint: attempt to make the Neighbor commit or expose an opening.
+- Distract: redirect the Neighbor using an item or environmental object.
+- Drive Back: attempt to force the Neighbor out of the room.
+- Flee: attempt to escape into a valid connected room.
+
+Proposed Neighbor intentions:
+- Approach
+- Lunge
+- Guard
+- Block
+- Recover
+
+These are proposals, not finalized mechanics. Their exact effects,
+preconditions, modifiers, and time costs require a separate approved
+encounter specification.
+
+============================================================
+4. THE FIVE DEFENSIVE OBJECTIVES
+============================================================
+
+The five objectives remain unchanged:
+
+1. BARRICADE THE DOOR
+   Use the couch. Completing this objective prevents the player from exiting
+   the apartment, so it is best saved until the player is ready.
+
+2. BARRICADE THE WINDOW
+   Obtain metal panels from the Laundry and install them on the apartment
+   window.
+
+3. DISABLE THE FIRE ESCAPE
+   Unscrew the ladder on the Roof that leads to the apartment.
+
+4. BUILD A SPEAR
+   Combine the mop, kitchen knife, and duct tape.
+
+5. RECRUIT THE NEIGHBOR
+   Win an engagement, then complete five successful talk interactions.
+
+The player needs at least 3 of these 5 objectives completed before the
+countdown expires to survive.
+
+============================================================
+5. AUTOMATA AND SYSTEM RESPONSIBILITIES
+============================================================
+
+NEIGHBOR DFA
+- Preserve the existing 10 states, 14 events, and 140 transitions.
+- Determine the Neighbor's high-level behavioral state.
+- Receive events from the game engine.
+- Remain deterministic: the same state and event produce the specified
+  transition.
+- Do not replace it with a new eight-state FSM.
+
+GAME ENGINE
+- Own authoritative game time and world state.
+- Process player commands and action effects.
+- Coordinate room occupancy and movement.
+- Dispatch relevant events to the Neighbor DFA.
+- Coordinate RNG use.
+- Ensure world updates happen in a consistent order.
+
+ENCOUNTER SYSTEM
+- Own encounter lifecycle and turn order.
+- Present the Neighbor's intention.
+- Validate and resolve tactical player actions.
+- Resolve enemy responses.
+- Use the approved d20 and equipment rules.
+- Return control to exploration when the encounter ends.
+
+RECRUITMENT SYSTEM
+- Track successful talk interactions.
+- Validate recruitment prerequisites.
+- Coordinate the recruited outcome with the existing DFA and world data.
+- Complete the recruitment objective exactly once.
+
+OBJECTIVE AND CRAFTING SYSTEMS
+- Validate item, location, and action prerequisites.
+- Apply crafting and defensive-task effects.
+- Update completed objectives and security progress.
+
+RENDERING SYSTEM
+- Display authoritative game state.
+- Do not independently simulate or mutate gameplay.
+- Present only information the player is allowed to know.
+
+============================================================
+6. OPEN DESIGN DECISIONS
+============================================================
+
+These decisions must be settled before the relevant Phase 5 implementation.
+
+A. HOW DOES AN ENCOUNTER BEGIN?
+Option 1: The Neighbor can only initiate an encounter when the player enters
+a room he currently occupies.
+
+Option 2: The Neighbor can also pursue the player and initiate an encounter
+after detecting or tracking them.
+
+Recommendation:
+Implement occupied-room encounters first unless the existing DFA and Phase 4
+architecture already support a clearly specified pursuit behavior. Treat
+pursuit as a later extension, not an assumed feature.
+
+B. DOES EACH ENCOUNTER ROUND ADVANCE TIME?
+Define whether each round costs a fixed amount of game time, whether individual
+actions have different costs, or whether only particular outcomes consume
+time. Ensure the countdown cannot be paused indefinitely by combat.
+
+C. DOES THE NEIGHBOR ACT DURING ENCOUNTERS?
+The Neighbor should not perform autonomous room movement while an encounter
+is waiting for player input. Define explicitly when an enemy intention is
+selected and when the Neighbor's response is resolved.
+
+D. WHAT HAPPENS WHEN THE PLAYER FLEES?
+Define valid destinations, whether fleeing can fail, whether the Neighbor can
+pursue, and how much time fleeing consumes.
+
+E. WHAT HAPPENS WHEN THE PLAYER LOSES?
+The existing specification says losing an engagement costs time and prevents
+the intended room action. Define how this maps to the multi-round encounter,
+including whether the player retreats, loses composure, or suffers another
+consequence.
+
+F. HOW DOES RECRUITMENT DIALOGUE WORK?
+The five successful talk interactions remain required. Decide whether dialogue
+choices can fail, whether failures consume time, and whether the Neighbor's
+condition affects success.
+
+G. HOW DOES AWARENESS WORK?
+If noise, sight, or last-known-location tracking is introduced, specify how
+information is acquired, stored, lost, and used. The Neighbor must not have
+unexplained perfect knowledge of the player.
+
+============================================================
+7. RECOMMENDED IMPLEMENTATION ORDER
+============================================================
+
+1. Audit Phase 4 code and record actual interfaces.
+2. Preserve and test the existing Neighbor DFA.
+3. Implement the simplest approved encounter trigger.
+4. Implement encounter lifecycle and turn control.
+5. Add one complete player action and one enemy intention as a vertical
+   gameplay slice.
+6. Add the remaining approved actions and intentions.
+7. Integrate d20 checks and equipment bonuses.
+8. Integrate movement, crafting, and the five defensive objectives.
+9. Implement the five-interaction recruitment process.
+10. Integrate countdown advancement and ending conditions.
+11. Add optional awareness, noise investigation, and pursuit only after the
+    core loop is stable and the DFA's event model supports them.
+12. Complete rendering, full-game integration, and verification.
+
+A useful first playable milestone is:
+The player can enter an occupied room, see the Neighbor's intention, choose a
+tactical action, resolve the action and enemy response, and either escape or
+force the Neighbor out. The player can then resume exploration and complete
+the interrupted objective if appropriate.
+
+This milestone should use the existing DFA and engine interfaces rather than
+introducing a parallel enemy state machine.
+
+============================================================
+END OF ROADMAP
+============================================================

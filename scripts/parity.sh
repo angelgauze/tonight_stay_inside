@@ -16,17 +16,23 @@ cd "$root"
 
 ref="tests/parity/rng.seq"
 cases=(menu_play menu_exit menu_word menu_empty menu_invalid)
+game_cases=(game_victory game_defeat)
 
 if [[ "${1:-}" == "--write" ]]; then
     python3 python/tools/rng_parity.py >"$ref"
     for case in "${cases[@]}"; do
         script="tests/golden/$case.script"
         python3 python/src/tsi/main.py --script "$script" --no-sound \
-            >"tests/golden/$case.txt"
+            --menu-only >"tests/golden/$case.txt"
         python3 python/src/tsi/main.py --script "$script" --dump-sounds --no-sound \
             >"tests/parity/sounds_$case.seq"
     done
-    echo "wrote $ref, tests/golden/menu_*.txt, tests/parity/sounds_*.seq"
+    for case in "${game_cases[@]}"; do
+        script="tests/golden/$case.script"
+        python3 python/src/tsi/main.py --script "$script" --no-sound \
+            >"tests/golden/$case.txt"
+    done
+    echo "wrote $ref, tests/golden/*.txt, tests/parity/sounds_*.seq"
     echo "review the diff before committing it"
     exit 0
 fi
@@ -88,7 +94,7 @@ for case in "${cases[@]}"; do
         esac
 
         label="$case $lang"
-        if ! "${cmd[@]}" --script "$script" --no-sound \
+        if ! "${cmd[@]}" --script "$script" --no-sound --menu-only \
                 >"$work/$case.$lang.txt"; then
             printf 'FAIL: %s crashed\n' "$label"
             status=1

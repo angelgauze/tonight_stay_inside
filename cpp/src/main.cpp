@@ -97,6 +97,9 @@ int main(int argc, char** argv) {
             // --seed is accepted but unused by the menu.
         } else if (arg == "--no-color") {
             // Accepted for command-line parity with the other languages.
+        } else if (arg == "--menu-only") {
+            // Accepted for command-line parity; the C++ build is menu-only
+            // until the game loop is ported.
         } else if (arg == "--sound") {
             options.force_sound = true;
         } else if (arg == "--no-sound") {

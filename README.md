@@ -1,8 +1,10 @@
 # Tonight, Stay Inside
 
-An open-source console game where you try to keep something *out* of your
-apartment. An autonomous Neighbor tries to get in, driven by a deterministic
-finite automaton; your typed commands are validated by a second automaton.
+An open-source console game where you barricade your apartment before a
+mysterious entity arrives. An autonomous Neighbor roams the building, driven by
+a deterministic finite automaton; your typed commands are validated by a second
+automaton. The Neighbor and the entity from the emergency broadcast are the same
+character.
 
 Built for CS205-2, Automata Theory and Formal Languages — Clem Studios.
 
@@ -15,29 +17,32 @@ want to understand how a DFA turns into enemy behaviour, start at
 | Piece | State |
 |---|---|
 | Specs (`docs/spec/`) | written |
-| Neighbor DFA (`data/`) | draft table, validated as total + reachable |
+| Neighbor DFA (`data/`) | draft table, 6 states / 8 events / 48 transitions, validated as total + reachable |
 | SplitMix64 PRNG, all three languages | done, parity verified |
-| Cross-language parity harness | done, extended to menu + sound traces |
+| Cross-language parity harness | exists; currently red because the Java/C++ menus are pre-revert and the Java jars are absent |
 | Main menu | Python prompt-driven; Java/C++ still arrow-based (port pending) |
 | Reusable prompt | done, label from `data/prompts.txt` |
 | Menu sounds | Python done; Java/C++ pending port |
-| Python reference game | menu only; turn loop not started; intro placeholder |
+| Python reference game | playable: menu, intro, turn loop, renderer, encounters, endings, colour |
 | Java port | PRNG + menu |
 | C++ port | PRNG + menu |
-| Command lexer (DFA) | specced, not built |
-| Golden transcripts | menu cases done; game cases not started |
+| Command lexer (DFA) | done (Python) |
+| Game engine (Phase 6) | minutes countdown, occupied-room encounters, d20 checks, ending policy, spear crafting, and five-talk recruitment via a separate dialogue DFA |
+| `--dump-fsm` | Python done; `tests/parity/dfa.txt` committed |
+| Golden transcripts | menu cases and full-game victory/defeat cases committed |
+| Phase 0 game contract | implemented in Python; Java/C++ ports pending |
 
 ## Layout
 
 ```
-docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  menu.md  sound.md
-data/             neighbor.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt
-python/           src/tsi/{rng,fsm,menu,prompt,screen,sound,main}.py   tools/   tests/
-java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/*.jar
+docs/spec/        parity.md  fsm.md  commands.md  turn-order.md  rendering.md  menu.md  sound.md
+data/             commands.txt  neighbor.fsm  dialogue.fsm  roll.table  menu.txt  menu_title.txt  prompts.txt  sounds.txt  intro.txt
+python/           src/tsi/{rng,fsm,commands,world,engine,style,render,game,menu,prompt,screen,sound,intro,main}.py   tools/   tests/
+java/             src/tsi/{Rng,RngParity,Menu,Prompt,Sound,Main}.java  vendor/README.md
 cpp/              src/{rng,menu,prompt,sound}.*  src/main.cpp  vendor/miniaudio.h  CMakeLists.txt
 scripts/          parity.sh
-tests/parity/     rng.seq  sounds_*.seq   committed reference output
-tests/golden/     menu_*.script  menu_*.txt   committed menu transcripts
+tests/parity/     rng.seq  dfa.txt  sounds_*.seq   committed reference output
+tests/golden/     menu_*.script  menu_*.txt  game_*.script  game_*.txt   committed transcripts
 ```
 
 ## Requirements
@@ -46,7 +51,7 @@ tests/golden/     menu_*.script  menu_*.txt   committed menu transcripts
 - JDK 21+ (`javac`, `java`)
 - A C++20 compiler (`g++` or `clang++`), CMake 3.20+ if you use it
 - Optional: `pygame` for Python menu audio (`pip install pygame` in `.venv`)
-- Java raw keyboard input uses the vendored JLine 3 jars in `java/vendor/`
+- Java raw keyboard input needs JLine 3 jars in `java/vendor/`; they are not committed (`.gitignore` excludes `*.jar`), so add them before building Java
 
 There are no third-party dependencies in game logic: that is deliberate; see
 `docs/spec/parity.md`. The exceptions are audio playback — Python uses `pygame`,
@@ -85,16 +90,38 @@ javac -cp 'java/vendor/*' -d /tmp/tsi java/src/tsi/*.java && java -cp '/tmp/tsi:
 cmake -S cpp -B cpp/build && cmake --build cpp/build && ./cpp/build/tsi_game
 ```
 
+The Java command needs the JLine jars in `java/vendor/` first; they are not
+committed. Only the Python build reaches the turn loop today; Java and C++ are
+still menu-only.
+
+Run a scripted full game:
+
+```
+python3 python/src/tsi/main.py --script tests/golden/game_victory.script --no-sound
+```
+
+Run only the menu (the menu goldens and parity cases use this):
+
+```
+python3 python/src/tsi/main.py --script tests/golden/menu_play.script --no-sound --menu-only
+```
+
 Run a scripted menu session with the sound trace:
 
 ```
-python3 python/src/tsi/main.py --script tests/golden/menu_play.script --dump-sounds
+python3 python/src/tsi/main.py --script tests/golden/menu_play.script --dump-sounds --no-sound
 ```
 
-Check that all three languages agree:
+Check that all three languages agree on the shared menu and RNG surfaces:
 
 ```
 scripts/parity.sh
+```
+
+Regenerate the Python references after an intentional change:
+
+```
+scripts/parity.sh --write
 ```
 
 ## Why three languages
@@ -122,9 +149,10 @@ Each of those is documented where it is enforced.
 | File | Contents |
 |---|---|
 | `docs/spec/parity.md` | The cross-language contract, the PRNG spec, the harness |
-| `docs/spec/fsm.md` | The Neighbor automaton, formally, and the rules that keep it a DFA |
+| `docs/spec/fsm.md` | The Neighbor automaton and the separate dialogue DFA, formally |
 | `docs/spec/commands.md` | The command lexer and grammar automaton |
-| `docs/spec/turn-order.md` | Turn pipeline, RNG draw schedule, rendering, `debug fsm` |
+| `docs/spec/turn-order.md` | Turn pipeline, RNG draw schedule, rendering, `--dump-fsm` |
+| `docs/spec/rendering.md` | Frame layout, map, status, effects, encounter panel, colour, script flags |
 | `docs/spec/menu.md` | The main menu state, prompt component, line input, and scripted input |
 | `docs/spec/sound.md` | Menu sound events, data format, and backend rules |
 
@@ -132,6 +160,11 @@ Each of those is documented where it is enforced.
 
 - The transition table is a **draft**: total and reachable, but not balanced or
   playtested.
+- Recruiting the Neighbor is implemented: win an engagement, then make five
+  successful `talk <approach>` advances. The dialogue is a separate DFA, so the
+  Neighbor controller table is unchanged. Crafting the spear is implemented.
+- Only the Python build has the turn loop; Java and C++ are menu-only until
+  they are ported.
 - Desktop only. Keyboard only. UTF-8 output; the menu banner uses block characters and needs a UTF-8 terminal. Scripted runs are silent.
 - The banner is 146 columns wide and will wrap in narrow terminals.
 - Enter on an empty line only re-shows the prompt; type a row's number or label. See `docs/spec/menu.md`.

@@ -1,8 +1,9 @@
 """The intro scene: data-driven text printed after the main menu.
 
 This component mirrors the pattern used by Menu: it loads its lines from
-``data/intro.txt``, emits them through the provided ``write`` callback, and
-then prompts the player to press ENTER before the turn loop begins.
+``data/intro.txt`` and its prompt label from ``data/prompts.txt``, emits the
+text through the provided ``write`` callback, and then reads exactly one ENTER
+before the turn loop begins.
 
 It is deliberately lightweight: no RNG, no state, no side effects.  It only
 produces UTF-8 output via the writer, making it safe for cross-language
@@ -11,16 +12,20 @@ parity when a Java/C++ port is added later.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Tuple
+from typing import Tuple
 
-Writer = Callable[[str], None]
-
+from tsi.prompt import Prompt, Reader, Writer, load_prompts
+from tsi.style import PLAIN, Styler
 
 
 def _load_intro(data_dir: Path) -> Tuple[str, ...]:
-    """Load and return the intro lines from data/intro.txt."""
+    """Load and return the intro lines from data/intro.txt.
+
+    Comment lines are skipped. Blank lines separate paragraphs and collapse to
+    a single empty entry, matching the rendering contract in
+    ``docs/spec/menu.md``.
+    """
 
     intro_file = data_dir / "intro.txt"
     raw = intro_file.read_text(encoding="utf-8")
@@ -28,9 +33,11 @@ def _load_intro(data_dir: Path) -> Tuple[str, ...]:
     lines: list[str] = []
     for line in raw.splitlines():
         stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
+        if not stripped:
             if lines and lines[-1] != "":
                 lines.append("")
+            continue
+        if stripped.startswith("#"):
             continue
         lines.append(line)
 
@@ -45,18 +52,27 @@ def _load_intro(data_dir: Path) -> Tuple[str, ...]:
 
 def render_intro(
     write: Writer,
+    read: Reader,
     data_dir: Path,
-    prompt_label: str = "press enter to continue",
-) -> None:
-    """Render the intro scene and wait for Enter.
+    echo: bool = True,
+    styler: Styler = PLAIN,
+) -> str | None:
+    """Render the intro scene and read exactly one ENTER.
 
-    Emits every line from ``data/intro.txt`` via *write*, then emits the
-    prompt label (without trailing newline) so the caller can read the ENTER
-    token and continue.
-
-    The caller (typically ``main.py``) is responsible for reading the ENTER
-    token from stdin/script and advancing to the game turn loop.
+    Emits every line from ``data/intro.txt`` as its own newline-terminated
+    line, then writes the ``intro`` prompt label from ``data/prompts.txt``
+    (without a trailing newline) and reads one line. Returns the token, which
+    is ``None`` at EOF.
     """
+
     for line in _load_intro(data_dir):
-        write(line)
-    write(prompt_label + " > ")
+        if line and line == line.lstrip():
+            line = styler.paint("heading", line)
+        write(line + "\n")
+
+    prompts = load_prompts(data_dir / "prompts.txt")
+    if "intro" not in prompts:
+        raise ValueError("missing prompt id: intro")
+
+    label = styler.paint("prompt", prompts["intro"])
+    return Prompt(write, read).ask(label, echo)

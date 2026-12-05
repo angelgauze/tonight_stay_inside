@@ -1,0 +1,1020 @@
+▄▄▄█████▓ ▒█████   ███▄    █  ██▓  ▄████  ██░ ██ ▄▄▄█████▓     ██████ ▄▄▄█████▓ ▄▄▄    ▓██   ██▓    ██▓ ███▄    █   ██████  ██▓▓█████▄ ▓█████
+▓  ██▒ ▓▒▒██▒ ██▒ ██ ▀█   █ ▓██▒ ██▒ ▀█▒▓██░ ██▒▓  ██▒ ▓▒   ▒██    ▒ ▓  ██▒ ▓▒▒████▄    ▒██  ██▒   ▓██▒ ██ ▀█   █ ▒██    ▒ ▓██▒▒██▀ ██▌▓█   ▀
+▒ ▓██░ ▒░▒██░ ██▒▓██  ▀█ ██▒▒██▒▒██░▄▄▄░▒██▀▀██░▒ ▓██░ ▒░   ░ ▓██▄   ▒ ▓██░ ▒░▒██  ▀█▄   ▒██ ██░   ▒██▒▓██  ▀█ ██▒░ ▓██▄   ▒██▒░██   █▌▒███
+░ ▓██▓ ░ ▒██   ██░▓██▒ ▐▌██▒░██░░▓█ ██▓░▓█ ░██ ░ ▓██▓ ░     ▒   ██▒░ ▓██▓ ░ ░██▄▄▄▄██  ░ ▐██▓░   ░██░▓██▒ ▐▌██▒  ▒   ██▒░██░░▓█▄   ▌▒▓█  ▄
+  ▒██▒ ░ ░ ████▓▒░▒██░   ▓██░░██░░▒▓███▀▒░▓█▒░██▓ ▒██▒ ░    ▒██████▒▒ ▒██▒ ░  ▓█   ▓██▒ ░ ██▒▓░   ░██░▒██░   ▓██░▒██████▒▒░██░░▒████▓ ░▒████▒
+  ▒ ░░   ░ ▒░▒░▒░ ░ ▒░   ▒ ▒ ░▓   ░▒   ▒  ▒ ░░▒░▒  ▒ ░░     ▒ ▒▓▒ ▒ ░  ▒ ░░    ▒▒   ▓▒█░  ██▒▒▒   ░▓  ░ ▒░   ▒ ▒ ▒▒▓▒ ▒ ░░▓   ▒▒▓  ▒ ░░ ▒░ ░
+    ░      ░ ▒ ▒░ ░ ░░   ░ ▒░ ▒  ░   ░  ▒ ░▒░ ░    ░       ░ ░▒  ░ ░    ░      ▒   ▒▒ ░▓██ ░▒░     ▒ ░░ ░░   ░ ▒░░ ░ ▒  ░  ░ ▒ ░  ░  ▒  ▒  ░ ░
+  ░      ░ ░ ░ ▒     ░   ░ ░  ▒ ░░ ░   ░  ░  ░░ ░  ░        ░  ░  ░    ░       ░   ▒   ▒ ░░      ▒ ░   ░   ░  ░  ░ ▒ ░░ ░ ▒░ ░  ░   ▒ ░  ░ ░   ░
+             ░ ░           ░  ░       ░  ░  ░           ░               ░             ░ ░░ ░          ░             ░       ░   ░     ░       ░  ░
+                                 ░ ░                                                                 ░
+1 Play
+2 Exit
+choose option > play
+== starting game ==
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0090
+
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    secured
+barricades 1
+neighbor  distant
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0087
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    secured
+barricades 1
+neighbor  distant
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0084
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+| Reception 0^0 |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    secured
+barricades 1
+neighbor  roaming
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0081
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|     Laundry 0^0      |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    secured
+barricades 1
+neighbor  roaming
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0078
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _   Roof 0^0    _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    secured
+barricades 1
+neighbor  roaming
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0075
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    secured
+barricades 1
+neighbor  retreating
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0072
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    secured
+barricades 1
+neighbor  gone
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > go laundry
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0069
+
+You move to the Laundry.
+You are in the Laundry.
+Exits: Apartment, Roof, Reception
+You see: panels
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|      Laundry @       |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       laundry
+door      open
+window    secured
+barricades 1
+neighbor  gone
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > take panels
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0066
+
+You take the panels.
+You are in the Laundry.
+Exits: Apartment, Roof, Reception
+You see: nothing
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|      Laundry @       |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       laundry
+door      open
+window    secured
+barricades 2
+neighbor  gone
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > go reception
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0063
+
+You move to the Reception.
+You are in the Reception.
+Exits: Laundry, Janitor
+You see: mop
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|  Reception @  |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       reception
+door      open
+window    secured
+barricades 2
+neighbor  gone
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > take mop
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0060
+
+You take the mop.
+You are in the Reception.
+Exits: Laundry, Janitor
+You see: nothing
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|  Reception @  |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       reception
+door      open
+window    secured
+barricades 2
+neighbor  gone
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > go janitor
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0057
+
+You move to the Janitor.
+You are in the Janitor.
+Exits: Apartment, Roof, Reception
+You see: knife, duct tape
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|    Closet @    |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       janitor
+door      open
+window    secured
+barricades 2
+neighbor  gone
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > take knife
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0054
+
+You take the knife.
+You are in the Janitor.
+Exits: Apartment, Roof, Reception
+You see: duct tape
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|    Closet @    |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       janitor
+door      open
+window    secured
+barricades 2
+neighbor  gone
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > take duct-tape
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0051
+
+You take the duct tape.
+You are in the Janitor.
+Exits: Apartment, Roof, Reception
+You see: nothing
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|    Closet @    |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       janitor
+door      open
+window    secured
+barricades 2
+neighbor  gone
+security  0/5
+objectives [ ] door  [ ] window  [ ] ladder  [ ] spear  [ ] neighbor
+command > craft spear
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0048
+
+You build a spear.
+You are in the Janitor.
+Exits: Apartment, Roof, Reception
+You see: nothing
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|    Closet @    |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       janitor
+door      open
+window    secured
+barricades 2
+neighbor  gone
+security  1/5
+objectives [ ] door  [ ] window  [ ] ladder  [x] spear  [ ] neighbor
+command > go apartment
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0045
+
+You move to the Apartment.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    secured
+barricades 2
+neighbor  gone
+security  1/5
+objectives [ ] door  [ ] window  [ ] ladder  [x] spear  [ ] neighbor
+command > use panels on window
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0042
+
+You barricade the window with the panels.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch, barricade (on window)
+Hint: take barricade to take it back from the window.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    barricaded
+barricades 1
+neighbor  gone
+security  2/5
+objectives [ ] door  [x] window  [ ] ladder  [x] spear  [ ] neighbor
+command > go janitor
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0039
+
+You move to the Janitor.
+You are in the Janitor.
+Exits: Apartment, Roof, Reception
+You see: nothing
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|    Closet @    |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       janitor
+door      open
+window    barricaded
+barricades 1
+neighbor  gone
+security  2/5
+objectives [ ] door  [x] window  [ ] ladder  [x] spear  [ ] neighbor
+command > go roof
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0036
+
+You move to the Roof.
+You are in the Roof.
+Exits: Laundry, Janitor
+You see: screwdriver
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _    Roof @     _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       roof
+door      open
+window    barricaded
+barricades 1
+neighbor  gone
+security  2/5
+objectives [ ] door  [x] window  [ ] ladder  [x] spear  [ ] neighbor
+command > take screwdriver
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0033
+
+You take the screwdriver.
+You are in the Roof.
+Exits: Laundry, Janitor
+You see: nothing
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _    Roof @     _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       roof
+door      open
+window    barricaded
+barricades 1
+neighbor  gone
+security  2/5
+objectives [ ] door  [x] window  [ ] ladder  [x] spear  [ ] neighbor
+command > use screwdriver on ladder
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0030
+
+You unscrew the ladder. The fire escape is broken.
+You are in the Roof.
+Exits: Laundry, Janitor
+You see: nothing
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _    Roof @     _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       roof
+door      open
+window    barricaded
+barricades 1
+neighbor  gone
+security  3/5
+objectives [ ] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > go janitor
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0027
+
+You move to the Janitor.
+You are in the Janitor.
+Exits: Apartment, Roof, Reception
+You see: nothing
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |   Your Apartment   |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|    Closet @    |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       janitor
+door      open
+window    barricaded
+barricades 1
+neighbor  gone
+security  3/5
+objectives [ ] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > go apartment
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0024
+
+You move to the Apartment.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch, barricade (on window)
+Hint: take barricade to take it back from the window.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      open
+window    barricaded
+barricades 1
+neighbor  gone
+security  3/5
+objectives [ ] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > use couch on door
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0021
+
+You barricade the door with the couch.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      barricaded
+window    barricaded
+barricades 0
+neighbor  gone
+security  4/5
+objectives [x] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0018
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      barricaded
+window    barricaded
+barricades 0
+neighbor  gone
+security  4/5
+objectives [x] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0015
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      barricaded
+window    barricaded
+barricades 0
+neighbor  gone
+security  4/5
+objectives [x] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0012
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      barricaded
+window    barricaded
+barricades 0
+neighbor  gone
+security  4/5
+objectives [x] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0009
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      barricaded
+window    barricaded
+barricades 0
+neighbor  gone
+security  4/5
+objectives [x] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0006
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      barricaded
+window    barricaded
+barricades 0
+neighbor  gone
+security  4/5
+objectives [x] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0003
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      barricaded
+window    barricaded
+barricades 0
+neighbor  gone
+security  4/5
+objectives [x] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+command > wait
+== TONIGHT, STAY INSIDE ==
+seed 000000000000002a   time 0000
+
+You wait.
+You are in the Apartment.
+Exits: Laundry, Janitor
+You see: couch (on door), barricade (on window)
+Hint: take couch or take barricade to take them back.
+
+                                                      ______
+______________________________________________________/_|||||_______
+|[O][O][O][O][O][O][O] |                |                    |     |
+|                      |                |                    |     |
+|       Laundry        |                |  Your Apartment @  |     |
+|                      |                |                    |     |
+|___\_/____\ __________|________________|________\  ________|      |
+                                                                   |
+ ___________\  _     Roof      _________________________________   |
+|   Reception   |______|   Janitor's    |                    |     |
+|__]    ______  |______|     Closet     |                    |     |
+|__]   /        |______|                |                    |     |
+|__]            |______|                |                    |     |
+|__]____________|______|                |                    |     |
+@ you    0^0 neighbor
+
+you       apartment
+door      barricaded
+window    barricaded
+barricades 0
+neighbor  gone
+security  4/5
+objectives [x] door  [x] window  [x] ladder  [x] spear  [ ] neighbor
+
+== SURVIVED ==
+The police arrive and eliminate the entity.
+security 4/5
+command > quit
+== goodbye ==
