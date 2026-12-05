@@ -3,6 +3,18 @@
 
 # The player watches TV when an emergency broadcast reports an aggressive entity
 # ravaging a secluded neighborhood.
+
+           _____________________________
+           |███████████████████████████|       
+           |███████████▒▒▒▒████████████|                                  
+           |██████████▒▒▒▒▒▒███████████|
+           |███████████▒▒▒▒████████████|
+           |████████████▒▒█████████████|
+           |██████████▒▒▒▒▒▒███████████|
+           -----------------------------
+           |  o o               0 0 0  |                    
+           |___________________________|
+
 TV BROADCAST
   Emergency broadcast: aggressive entity ravaging secluded neighborhood.
   Time estimate to barricade: limited.
